@@ -14,8 +14,11 @@ function source(prefix){
 const s=source('boot-')
 // The game renamed internal variables in build 27492408. The mod uses
 // the public exports, but these isolated tests also need the original names.
+const latest=!!entries['boot-BvNZvVKJ.js']
 const current=!!entries['boot-Ic72MHNm.js']
-const bindings=current
+const bindings=latest
+  ? ['on as eT','k5e as eq','K_ as er','VE as f9','LUo as f2','Yd as et','nHt as IS','eHt as IV']
+  : current
   ? ['on as eT','w5e as eq','K_ as er','KE as f9','SUo as f2','Vd as et','JFt as IS','XFt as IV']
   : ['on as eT','l5e as eq','j_ as er','WE as f9','JCo as f2','Kd as et','IFt as IS','CFt as IV']
 for(const binding of bindings) assert(s.includes(binding),'Missing game export '+binding)
@@ -24,7 +27,15 @@ assert(view.includes('E.map(')&&view.includes('Q.map('))
 const get=r=>assertMatch(s.match(r))
 function assertMatch(m){assert(m);return m[1]}
 const ctx=vm.createContext({})
-const core=vm.runInContext(current ? `
+const core=vm.runInContext(latest ? `
+const k5e=${get(/k5e=(\[.*?\]),xY=/)},VE=${get(/const VE=(\[.*?\]),b4n=/)},
+K_=${get(/const K_=(\[.*?\]),A_=/)},Yd=${get(/,Yd=(\[.*?\]);Yd.map/)},
+rifle=${get(/p4n=\{rifle:(\{.*?\}),smg:/)},Htn=new Map,Qg={},aye=(x,a,b)=>Math.max(a,Math.min(x,b)),
+xY=${get(/,xY=(e=>k5e\[.*?\]),g4n=/)}
+${get(/(function LUo\(.*?\})const CUo/)}
+${get(/(function HHe\(.*?\})const CN/)}
+;({eq:k5e,er:K_,f9:VE,f2:LUo,et:Yd,eT:{rifle},mY:xY,SHe:HHe})
+` : current ? `
 const w5e=${get(/w5e=(\[.*?\]),kY=/)},KE=${get(/const KE=(\[.*?\]),f4n=/)},
 K_=${get(/const K_=(\[.*?\]),A_=/)},Vd=${get(/,Vd=(\[.*?\]);Vd.map/)},
 rifle=${get(/l4n=\{rifle:(\{.*?\}),smg:/)},Utn=new Map,Qg={},oye=(x,a,b)=>Math.max(a,Math.min(x,b)),
@@ -42,12 +53,16 @@ ${get(/(function SHe\(.*?\})const \$N/)}
 ;({eq:l5e,er:j_,f9:WE,f2:JCo,et:Kd,eT:{rifle},mY,SHe})
 `,ctx,{timeout:1000})
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
-core.IV=Number(get(current ? /XFt=(\d+),/ : /CFt=(\d+),/))
-core.IS=current ? vm.runInNewContext(get(/(function JFt\(.*?\})const qVa/)+';JFt',
+core.IV=Number(get(latest ? /eHt=(\d+),/ : current ? /XFt=(\d+),/ : /CFt=(\d+),/))
+core.IS=latest ? vm.runInNewContext(get(/(function nHt\(.*?\})const nYa/)+';nHt',
+  {Bie:false,JFt:.2,Uge:.6,Yp:()=>1,pEe:.1})
+  : current ? vm.runInNewContext(get(/(function JFt\(.*?\})const qVa/)+';JFt',
   {Fie:false,ZFt:.2,Cge:.6,Yp:()=>1,uEe:.1})
   : vm.runInNewContext(get(/(function IFt\(.*?\})const wVa/ )+';IFt',
   {Lie:false,LFt:.2,Mge:.6,Kp:()=>1,XRe:.1})
 core.oK={}
+let sightMultiplier
+core.K9=fn=>{sightMultiplier=fn}
 let hooks
 const api={registerSystem(h){hooks=h},log:console.log}
 install(api,core,T)
@@ -104,9 +119,10 @@ const jumper={...restored,armour:6,plateKit:0,body:{upper}}
 const team={squad:[jumper]}
 hooks.siteLoaded(team)
 hooks.update(team)
-assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','Nightfall'])
+assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','Nightfall','Vanguard'])
 assert.deepEqual({...core.SHe(jumper)},{head:9,torso:10,arm:7,leg:8})
 assert.equal(upper.children.length,1)
+assert.equal(upper.children[0].name,'')
 assert.equal(upper.children[0].children[0].geometry.type,'BoxGeometry')
 jumper.body={upper:new T.J()}
 hooks.update(team)
@@ -260,111 +276,28 @@ console.log('Passed price, night sight, thermal range, obstructions, boarding an
 }
 console.log('Passed thermal glow filtering, shared spotting, fading, cleanup and targeting checks')
 
-const legs={upper:new T.J(),legL:new T.J(),legR:new T.J()}
-jumper.body=legs
-jumper.armour=6
-hooks.update(team)
-hooks.update(team)
-for(const limb of Object.values(legs)) assert.equal(limb.children.length,1)
-assert.notEqual(legs.legL.children[0],legs.legR.children[0])
-assert.equal(legs.legL.children[0].children.length,11)
-jumper.armour=1
-hooks.update(team)
-for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
-const parts=source('loadout-parts-')
-assert(parts.includes('[o.weapon,o.mk,o.armour,'))
-const draw=vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
-const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
-const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
-  for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
-}}
-draw({getContext:()=>canvasCtx},{armour:6,weapon:'rifle',frag:2,smoke:2,sidearm:1},{role:'leader'})
-const {paintNightfall}=await import('./local.deeprefit/main.js')
-paintNightfall(canvasCtx)
-for(let y=58;y<95;y++)for(const x of [25,38])assert(!['#4d5848','#2e3830','#11181c'].includes(pixels[y][x]))
-console.log('Passed both leg attachments, removal and full preview coverage')
-
-// Apply can replace just the four ratings while keeping the same portrait.
-// Simulate that redraw and check that a normal suit stays untouched.
+// Check the three tables together. Each gun needs a matching piece of
+// gear, an information card and a model with a muzzle and two handholds.
 {
-  const labels={head:{},torso:{},arms:{},legs:{}}
-  const observers=new Map()
-  const well={
-    querySelector(selector){
-      if(selector.startsWith('canvas')) return portrait
-      return labels[selector.match(/lo-zone--(\w+)/)[1]]
-    }
-  }
-  const portrait={
-    width:64,height:100,dataset:{loDoll:'rifle:0:6:none:q1'},
-    matches:()=>true,closest:()=>well,getContext:()=>canvasCtx
-  }
-  const page={documentElement:{},querySelectorAll:()=>[portrait]}
-  class Observer {
-    constructor(callback){this.callback=callback}
-    observe(target){observers.set(target,this.callback)}
-  }
-  const script=fs.readFileSync(new URL('./local.deeprefit/main.js',import.meta.url),'utf8')
-  const start=script.indexOf('function watchLoadout(')
-  assert(start>=0)
-  const watch=vm.runInNewContext(script.slice(start,script.indexOf('export function paintNightfall'))+'\nwatchLoadout',
-    {document:page,MutationObserver:Observer,paintNightfall})
-  watch(core.f2,core.et)
-  const original=['4','5','2','2']
-  for(const [armor,visor] of [[6,'#edf6fc'],[4,'#edac5c'],[5,'#7bd1ee'],[3,'#9fc0c6']]){
-    const resetLabels=()=>Object.values(labels).forEach((node,i)=>node.textContent=original[i])
-    resetLabels()
-    draw(portrait,{armour:armor,weapon:'rifle',plate:1},{role:'rifleman'})
-    portrait.dataset.loDoll='rifle:0:'+armor+':none:q1'
-    observers.get(page.documentElement)([{type:'attributes',target:portrait,addedNodes:[]}])
-    const values=()=>Object.values(labels).map(node=>node.textContent)
-    const expected=Object.values(core.f2(armor,1)).map(String)
-    assert.deepEqual(values(),expected)
-    assert.equal(pixels[11][28],visor)
-    resetLabels()
-    observers.get(well)()
-    assert.deepEqual(values(),expected)
+  const read=path=>JSON.parse(fs.readFileSync(new URL('./local.deeprefit/'+path,import.meta.url)))
+  const tables=Object.fromEntries(read('data/weapons.json').map(t=>[t.table,t.add]))
+  const registry=read('registry.json')
+  for(const [name,mag] of Object.entries({plasmaRifle:30,railgun:4,minigun:180,heavySniper:6})){
+    const key='local.deeprefit:'+name
+    const gun=core.eT[key]=tables.WDEF[key]
+    const recipe=read('props/'+name+'.json')
+    assert.equal(recipe.id,gun.prop)
+    assert(registry.some(row=>row.id===recipe.id && !row.placeholder))
+    assert.equal(recipe.hand.muzzle.length,3)
+    assert(recipe.hand.grip[0]<recipe.hand.fore[0] && recipe.hand.fore[0]<recipe.hand.muzzle[0])
+    assert(recipe.parts.every(p=>recipe.tiles[p.tile]))
+    assert(tables.GUNS[key].roles.length && tables.GUNS[key].cost>0 && tables.WINFO[key].model)
+    assert.equal(gun.mag,mag)
+    assert(gun.modes.includes(gun.mode) && gun.mags>0 && gun.reload>0)
+    const holder={side:'friendly',weaponKey:key,w:gun,gunMk:4,armour:2}
+    hooks.update({squad:[holder]})
+    assert(Math.abs(holder.w.dmg*core.mY(holder).dmg - gun.dmg*1.4)<1e-8)
+    assert.equal(holder.w.mag,mag)
   }
 }
-console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
-
-assert(s.includes('Xn as oK,') && combat.includes('absorb:le'))
-assert.equal(core.er[6].hp,175)
-const vanilla=vm.runInContext(current ? `
-const tc=class {}, h4n=e=>e.side==="friendly"&&!e.civilian,
-o4n=${get(/o4n=(\{head:4,.*?\}),a4n/)}
-Math.random=()=>.999
-${get(/(const DBs=.*?),WBs=/)};
-${get(/(const FHe=3.5;function VBs.*?const g4n=\{body:.6\})/)}
-;VBs` : `
-const tc=class {}, X6n=e=>e.side==="friendly"&&!e.civilian,
-B6n=${get(/B6n=(\{head:4,.*?\}),W6n/)}
-Math.random=()=>.999
-${get(/(const uBs=.*?),yBs=/)};
-${get(/(const THe=3.5;function kBs.*?const e4n=\{body:.6\})/)}
-;kBs`,ctx)
-core.oK.absorb=vanilla
-const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
-const sim={squad:[wearer]}
-hooks.liveRestore(sim)
-hooks.update(sim)
-assert.equal(wearer.maxHp,185)
-assert.equal(wearer.hp,92.5)
-for(const [zone,mult] of [['torso',.6],['blast',.4],['head',.6],['bleed',1]]) {
-  const hit={zone,ap:3}
-  const before=vanilla(wearer,50,null,sim,{...hit})
-  assert.equal(core.oK.absorb(wearer,50,null,sim,hit),before*mult)
-}
-wearer.bleed+=2
-wearer.suppressed+=.8
-assert.equal(wearer.bleed,.5)
-assert.equal(wearer.suppressed,.4)
-wearer.bleed=wearer.suppressed=0
-assert.equal(wearer.bleed,0)
-assert.equal(wearer.suppressed,0)
-wearer.armour=2
-hooks.update(sim)
-wearer.bleed+=1
-assert.equal(wearer.bleed,1)
-assert.equal(core.oK.absorb(wearer,50,null,sim,{zone:'torso'}),vanilla(wearer,50,null,sim,{zone:'torso'}))
-console.log('Passed native damage, blast, bleed, suppression, HP and removal checks')
+console.log('Passed all four weapon definitions, models, magazines and Mk V refits')

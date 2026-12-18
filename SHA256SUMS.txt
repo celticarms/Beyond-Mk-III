@@ -12,3 +12,4 @@ cb6a2ae885bcdfb179021a50553230d034296aeefcb3a30fb69e0d24e0e40d0f  Beyond-Mk-III-
 e741d8001caa9fbadc35c3512f456fc29893474254f8b059b1593abcff4dc6da  Beyond-Mk-III-0.5.2.zip
 93ab97e9b8238e84dc707f8285afbbef0b60249e98bcd2f8b0a7eea5404ba708  Beyond-Mk-III-0.5.3.zip
 d576acdf9f21801a455e412a0a167db9ed9604d870eb77e55941219a5d34debd  Beyond-Mk-III-0.6.0.zip
+80bc775ff51bcdbadce5b4bd8b26ed54f0f922c2e481c6b797bcdf3770e9fa44  Beyond-Mk-III-0.7.0.zip

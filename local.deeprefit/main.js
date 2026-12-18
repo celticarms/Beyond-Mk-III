@@ -12,6 +12,13 @@
 // Sections 8 through 11 draw the thermal glow, suits and loadout portraits.
 //
 // In this file, u means one unit, t means a target and T holds the 3D tools.
+// The four new guns are in data/weapons.json. Look under props for the
+// pieces of each 3D weapon. The registry tells the game which model to use.
+
+// These numbers control the suit and the readout in the loadout screen.
+// The shield holds 300 points. It waits 5 seconds after a hit, then
+// restores 60 points per second. A pace of 1.4 means 40% faster.
+const vanguard = {capacity:300, delay:5, rate:60, speed:1.4}
 
 // 1. Loading the mod
 // Look up the files Dropnauts loaded at startup. The names change with
@@ -24,8 +31,9 @@ export default async function setup(api) {
   const boot = find(/\/boot-[\w-]+\.js$/)
   const three = find(/\/three-[\w-]+\.js$/)
   // On builds that don't list the startup file, try the current release
-  // and then the earlier build that first supported Nightfall.
-  const core = boot ? await import(boot) : await import(asset('boot-Ic72MHNm.js'))
+  // and then the earlier releases that supported Nightfall.
+  const core = boot ? await import(boot) : await import(asset('boot-BvNZvVKJ.js'))
+    .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
   install(api, core, await import(three || asset('three-DNGhLaq4.js')))
 }
@@ -34,7 +42,7 @@ export default async function setup(api) {
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility, oK: combat}, T) {
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5
-  // and Nightfall in 6. Stop if the game's lists no longer match what we
+  // Nightfall in 6 and Vanguard in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
@@ -47,14 +55,74 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Section 9 builds the 3D armor. We call dress to put it on each wearer.
   const dress = battlefieldArmor(T)
 
-  // 2. Nightfall protection
+  // 2. Powered armor
   // Remember each wearer's normal bleeding and suppression rules so we
   // can put them back when that Dropnaut takes the suit off.
   const protectedUnits = new WeakMap()
-  const wearing = u => u?.side === 'friendly' && u.armour === 6 && !u.isVehicle && !u.civilian
+  const wearing = u => u?.side === 'friendly' && (u.armour === 6 || u.armour === 7) &&
+    !u.isVehicle && !u.civilian
+
+  // Vanguard stores its remaining shield and recharge delay with the soldier.
+  // Dropnauts saves these fields in a live mission. Reloading under fire
+  // should leave you with exactly the protection you had when you saved.
+  const power = 'mod:local.deeprefit:vanguard'
+  const {capacity,delay,rate,speed} = vanguard
+  function suitPower(u) {
+    if (!u[power]) u[power] = {charge:capacity, wait:0, baseSpeed:u.speed}
+    return u[power]
+  }
+
+  // Change the soldier's base pace once. Terrain, injuries and the weight
+  // of extra plates still affect the final speed. Keep the original pace
+  // in the save so loading again won't multiply it a second time.
+  function motors(u,dt) {
+    if (u.armour !== 7) {
+      const old = u[power]
+      if (!old) return
+      if (u.speed === old.baseSpeed * speed) u.speed = old.baseSpeed
+      delete u[power]
+      return
+    }
+    const pack = suitPower(u)
+    if (Number.isFinite(u.speed)) {
+      if (u.speed !== pack.baseSpeed * speed) pack.baseSpeed = u.speed
+      u.speed = pack.baseSpeed * speed
+    }
+
+    // Count mission seconds. If a tick crosses the five-second mark,
+    // only the part after that mark goes toward filling the shield.
+    if (!(dt > 0) || u.downed || u.hp <= 0) return
+    const charging = Math.max(0,dt-pack.wait)
+    pack.wait = Math.max(0,pack.wait-dt)
+    pack.charge = Math.min(capacity,pack.charge + charging * rate)
+  }
+
+  // Show a small segmented shield meter at the wearer's feet. Hide a
+  // full meter unless selected so a whole squad won't clutter the map.
+  function hud(ctx,game) {
+    if (!game?.pr?.worldToScreen || !ctx) return
+    for (const u of game.squad || []) {
+      const pack = u[power]
+      if (!pack || !active(u) || u.mesh?.visible === false ||
+          (pack.charge === capacity && !u.selected)) continue
+      const screen = game.pr.worldToScreen(u.pos)
+      if (!screen || screen.behind) continue
+      const x = Math.round(screen.x)-18, y = Math.round(screen.y)+11
+      ctx.save()
+      ctx.fillStyle='#091621'
+      ctx.fillRect(x-1,y-1,38,5)
+      ctx.fillStyle=pack.wait > 0 ? '#583d2d' : '#20425b'
+      ctx.fillRect(x,y,36,3)
+      ctx.fillStyle=pack.wait > delay-.22 ? '#ffdc90' : '#5fe4ff'
+      ctx.fillRect(x,y,36*pack.charge/capacity,3)
+      ctx.fillStyle='#091621'
+      for (let i=1;i<6;i++) ctx.fillRect(x+i*6-1,y,1,3)
+      ctx.restore()
+    }
+  }
 
   // The game loads its damage rules when combat starts. Wait until they're
-  // ready and add Nightfall's protection once so the bonus can't stack.
+  // ready and add the suits' protection once so the bonus can't stack.
   const wrapped = new WeakSet()
   function bindCombat() {
     const absorb = combat?.absorb
@@ -66,12 +134,21 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       // get through, the wearer takes 4 from a blast or 6 from other hits.
       // Damage from ongoing bleeding passes through unchanged.
       const damage = absorb.call(this,u,amount,attacker,game,hit)
-      if (!wearing(u) || hit.zone === 'bleed') return damage
+      if (!wearing(u) || hit.zone === 'bleed' || !(damage > 0)) return damage
       const scale = hit.zone === 'blast' ? .4 : .6
-      // Include Nightfall's extra protection in the share of damage
-      // the game records as blocked.
-      hit.soak = 1 - (1 - (hit.soak || 0)) * scale
-      return damage * scale
+      let through = damage * scale
+      // Vanguard spends one shield point per point that would have hit
+      // health. A hit for 40 against 25 shield still costs 15 HP.
+      // Hits also interrupt charging when the shield is already empty.
+      if (u.armour === 7) {
+        const pack = suitPower(u)
+        const blocked = Math.min(pack.charge,through)
+        pack.charge -= blocked
+        pack.wait = delay
+        through -= blocked
+      }
+      hit.soak = 1 - (1 - (hit.soak || 0)) * (through/damage)
+      return through
     }
     wrapped.add(reinforced)
     combat.absorb = reinforced
@@ -93,16 +170,18 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       return
     }
 
-    // Older saves gave Nightfall 100 base HP. Add the missing 75 HP while
-    // keeping the same percentage of health. A unit at zero stays at zero.
-    if (u.maxHp > 0 && u.maxHp < 175 && Number.isFinite(u.hp)) {
-      const max = u.maxHp + 75
+    // The loadout screen normally sets max HP. If an old save still has
+    // the previous suit's health, keep the soldier's bonus HP and the
+    // fraction of health they have left. A unit at zero stays at zero.
+    const base = suits[u.armour].hp
+    if (u.maxHp > 0 && u.maxHp < base && Number.isFinite(u.hp)) {
+      const max = base + Math.max(0,u.maxHp - (u.maxHp >= 175 ? 175 : 100))
       if (u.hp > 0) u.hp = Math.min(1,u.hp/u.maxHp)*max
       u.maxHp = max
     }
     if (prior) return
 
-    // Nightfall cuts new bleeding by 75% and new suppression by 50%.
+    // Both suits cut new bleeding by 75% and new suppression by 50%.
     // Healing and recovery still work at their usual speed.
     const fields = new Map()
     for (const [key,factor] of [['bleed',.25],['suppressed',.5]]) {
@@ -126,10 +205,10 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // switch armor, give them back their own setting.
   const optics = new WeakMap()
   function vision(u) {
-    if (u.armour === 6 && !optics.has(u)) {
+    if (wearing(u) && !optics.has(u)) {
       optics.set(u, Object.getOwnPropertyDescriptor(u,'nvg'))
       Object.defineProperty(u,'nvg',{value:true, configurable:true, writable:true, enumerable:false})
-    } else if (u.armour !== 6 && optics.has(u)) {
+    } else if (!wearing(u) && optics.has(u)) {
       const prior = optics.get(u)
       if (prior) Object.defineProperty(u,'nvg',prior)
       else delete u.nvg
@@ -140,7 +219,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Both night vision and thermal spotting use this check. A wearer must
   // be alive, on the ground and outdoors to help the squad see.
   function active(u) {
-    return u?.armour === 6 && u.side === 'friendly' && u.pos && !u.dead &&
+    return wearing(u) && u.pos && !u.dead &&
       !u.civilian && !u.isVehicle && !u.extracted && !u.boarded && !u.away &&
       !u.transit && !u.indoors && u.alive !== false
   }
@@ -155,7 +234,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
 
   // 4. Thermal spotting
-  // Each mission keeps a list of enemies Nightfall has spotted. Each entry
+  // Each mission keeps a list of enemies the suits have spotted. Each entry
   // holds the glow you see on screen and the time it should disappear.
   const scans = new WeakMap()
   const heat = heatSignatures(T)
@@ -238,6 +317,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // 5. Mk IV and Mk V firearm upgrades
   // Every upgrade in section 7 needs the Armoury and Fabrication Workshop.
+  // The railgun and plasma rifle also need Energy Weapons research before
+  // you can buy the guns themselves. Their entries set this in weapons.json.
   const needs = 'armory+workshop'
 
   // Keep the upgraded guns and a way back to the original gun so switching
@@ -281,18 +362,19 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // 6. Keeping the squad's gear up to date
   // When a loadout changes, check each friendly Dropnaut's weapon,
   // protection, night vision and visible suit against their current gear.
-  function refresh(game) {
+  function refresh(game,dt=0) {
     bindCombat()
     for (const u of game?.squad || []) {
       if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
       refit(u)
+      motors(u,dt)
       reinforce(u)
       vision(u)
       dress(u)
 
       // Without plates, the game normally stops at Hardshell. Compare the
       // suit and plate ratings for each body part and use the higher one.
-      if (u.armour === 4 || u.armour === 5 || u.armour === 6) {
+      if (u.armour === 4 || u.armour === 5 || wearing(u)) {
         const kit = plates[u.plateKit] ? u.plateKit : 0
         const current = combine(u.armour, kit)
         if (!assigned.has(u)) {
@@ -320,7 +402,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Tell Dropnauts when to run each part. Check gear in the campaign and
   // in missions, run scans during missions and clear glows back on the ship.
   api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
-    update(game) { refresh(game); thermal(game) },
+    hud,
+    update(game,dt) { refresh(game,dt); thermal(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
 
   // 7. Upgrade prices and stats
@@ -333,17 +416,19 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Each suit has a supply price and a starting health value in HP.
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
-             {name:'Nightfall', cost:200, hp:175, needs})
+             {name:'Nightfall', cost:200, hp:175, needs},
+             {name:'Vanguard', cost:1500, hp:500, needs})
 
   // Each row gives protection for four body parts. Keep the rows in the
   // same order as the suits above. Higher ratings mean better protection.
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4},
-             {head:9, torso:10, arm:7, leg:8})
+             {head:9, torso:10, arm:7, leg:8},
+             {head:12, torso:14, arm:10, leg:11})
 
   // Use the same armor and plate calculation for the viewer and combat.
   if (typeof document !== 'undefined') watchLoadout(combine,plates)
-  api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
+  api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel, Nightfall and Vanguard')
 }
 
 // 8. Drawing the thermal glow
@@ -440,7 +525,7 @@ function heatSignatures(T) {
   }
 }
 
-// 9. The three suits on the battlefield
+// 9. The four suits on the battlefield
 // Build each suit the first time someone wears it. Each Dropnaut gets
 // separate moving pieces, but the squad shares the shapes and materials.
 function battlefieldArmor(T) {
@@ -526,7 +611,7 @@ function battlefieldArmor(T) {
   // Check both the suit number and the three attachment points.
   return u => {
     const id = u.armour
-    const upper = (id === 4 || id === 5 || id === 6) && u.body?.upper
+    const upper = (id === 4 || id === 5 || id === 6 || id === 7) && u.body?.upper
     const old = worn.get(u)
     if (old && old.id === id && upper && old.upper.parent === upper &&
         old.left?.parent === (u.body.legL ?? undefined) &&
@@ -554,11 +639,11 @@ function battlefieldArmor(T) {
   }
 }
 
-// Bastion and Citadel use the exact colors from the loadout portraits.
+// Bastion, Citadel and Vanguard use the colors from their portraits.
 // The measurements below are in meters. The front of the suit faces +z.
 function buildFieldArmor(T,id) {
   const heavy = id === 5
-  const name = heavy ? 'Citadel' : 'Bastion'
+  const name = id === 7 ? 'Vanguard' : heavy ? 'Citadel' : 'Bastion'
   const {plate,rim,light,dark} = fieldColors(id)
   const metal = new T.K({vertexColors:true,metalness:.16,roughness:.62})
   const glass = new T.w({vertexColors:true})
@@ -590,8 +675,8 @@ function buildFieldArmor(T,id) {
 
   // Each plate starts as a box. Cut trims the corners. Taper makes the
   // top narrower, giving helmets and shoulders a sloping outer edge.
-  function panel(tint,x,y,z,width,height,depth,cut=0,taper=0) {
-    const faces = tint === light ? lit : solid
+  function panel(tint,x,y,z,width,height,depth,cut=0,taper=0,roll=0) {
+    const faces = tint === light || tint === '#ffaf36' || tint === '#ffe0a1' ? lit : solid
     const color = new T.C(tint)
     function ring(level,inset) {
       const w=width/2-inset, d=depth/2-inset
@@ -599,7 +684,9 @@ function buildFieldArmor(T,id) {
       const corners=k ? [[-w+k,d],[w-k,d],[w,d-k],[w,-d+k],
                          [w-k,-d],[-w+k,-d],[-w,-d+k],[-w,d-k]]
                       : [[-w,d],[w,d],[w,-d],[-w,-d]]
-      return corners.map(([dx,dz])=>[x+dx,y+level,z+dz])
+      // Rotate a plate around its center for the slanted shoulder guards.
+      const c=Math.cos(roll), s=Math.sin(roll)
+      return corners.map(([dx,dz])=>[x+dx*c-level*s,y+level*c+dx*s,z+dz])
     }
     const bottom=ring(-height/2,0), top=ring(height/2,taper)
     // Join the two outlines, then close the top and bottom.
@@ -609,6 +696,8 @@ function buildFieldArmor(T,id) {
       if (i>0 && j!==0) faces.push([color,top[0],top[i],top[j]],[color,bottom[0],bottom[j],bottom[i]])
     }
   }
+
+  if (id === 7) return buildVanguard(panel,finish)
 
   // Bastion has a low, rounded crown and a recessed amber slit.
   // Citadel's wider blue visor reaches the armored sides of the helmet.
@@ -684,6 +773,85 @@ function buildFieldArmor(T,id) {
   return {upper,leg:finish('leg')}
 }
 
+// Vanguard has a short, swept brow, a gold lens, a split breastplate
+// and two blue power cells that are visible from the overhead camera.
+function buildVanguard(panel,finish) {
+  const {plate,rim,dark,light}=fieldColors(7)
+  const green='#334a3e', bronze='#b67323', bone='#d1d3b3'
+  // A dark pressure seal sits underneath the helmet and around the neck.
+  panel(dark,0,.545,0,.297,.118,.281,.06)
+  panel(dark,0,.685,.008,.37,.225,.368,.066)
+  panel(plate,0,.786,-.018,.392,.129,.411,.078,.04)
+  panel(rim,0,.844,-.024,.281,.028,.295,.046,.012)
+  panel(green,0,.857,-.027,.128,.019,.288,.017)
+  panel(plate,0,.757,.127,.368,.042,.203,.039,.011)
+  panel(rim,0,.742,.211,.26,.013,.039,.011)
+  panel(dark,0,.682,.154,.357,.132,.133,.04)
+  panel(bronze,0,.689,.195,.31,.082,.067,.03)
+  panel('#ffaf36',0,.697,.203,.292,.055,.062,.029)
+  panel('#ffe0a1',-.027,.719,.23,.167,.009,.011,.002)
+  panel(green,0,.606,.187,.154,.081,.077,.017)
+  for (const y of [.595,.618]) panel(dark,0,y,.227,.083,.011,.01)
+
+  // Layer smaller plates around the waist to leave room for the hips.
+  panel(dark,0,.283,0,.487,.497,.364,.056)
+  panel(green,0,.492,0,.52,.077,.389,.055,.02)
+  for (const y of [.184,.245]) panel(plate,0,y,.178,.392,.058,.128,.026,.005)
+  panel(dark,0,.056,0,.45,.203,.33,.057)
+  panel(green,0,.103,0,.47,.088,.369,.045)
+  panel(rim,0,.103,.19,.15,.073,.03,.009)
+  panel(dark,0,.103,.205,.106,.042,.012)
+  panel(light,0,.103,.213,.056,.012,.009)
+  panel(dark,0,.332,-.239,.411,.42,.199,.04)
+  panel(green,0,.344,-.282,.158,.396,.147,.018)
+  for (const y of [.27,.317,.364,.411]) panel(dark,0,y,-.357,.102,.021,.012)
+  for (const s of [-1,1]) {
+    // Helmet earpieces and angled cheek plates.
+    panel(green,s*.185,.674,-.024,.047,.149,.169,.018)
+    panel(rim,s*.202,.681,-.025,.027,.074,.09,.012)
+    panel(plate,s*.119,.628,.177,.108,.071,.102,.015,0,s*.48)
+    panel(rim,s*.151,.658,.184,.029,.029,.077,.012)
+
+    // Slope the chest inward. Leave a dark seam between the halves.
+    panel(plate,s*.124,.39,.188,.229,.183,.121,.024,.012,s*.19)
+    panel(rim,s*.123,.469,.239,.185,.021,.031,.009,0,s*.19)
+    panel(green,s*.126,.324,.249,.15,.023,.01,0,0,s*.19)
+    panel(light,s*.059,.423,.249,.052,.014,.012,0,0,s*.19)
+
+    // Two layers over each shoulder. Only the left cap gets white bars.
+    panel(dark,s*.309,.407,0,.205,.218,.311,.044)
+    panel(green,s*.334,.41,0,.206,.141,.331,.035,0,-s*.24)
+    panel(plate,s*.321,.507,.007,.241,.187,.348,.041,.033,-s*.27)
+    panel(rim,s*.299,.595,.007,.184,.036,.293,.029,.013,-s*.27)
+    panel(dark,s*.331,.481,.18,.119,.037,.019,.006,0,-s*.27)
+    panel(light,s*.331,.481,.191,.069,.012,.007,0,0,-s*.27)
+    if (s < 0) for (const x of [.266,.309])
+      panel(bone,-x,.611-(x-.292)*.27,.012,.022,.014,.267,.005,0,.27)
+
+    // Power cells flank the cooling vents on the spine.
+    panel(plate,s*.151,.345,-.293,.142,.397,.174,.028,.01)
+    panel(dark,s*.151,.362,-.376,.092,.254,.027,.009)
+    panel(light,s*.151,.377,-.391,.029,.195,.007)
+    panel(light,s*.151,.544,-.289,.044,.009,.085,.004)
+  }
+  const upper=finish('upper')
+
+  // One articulated leg gets copied onto the other hip by the dresser.
+  panel(dark,0,-.419,0,.19,.752,.221,.033)
+  panel(plate,0,-.211,0,.203,.266,.251,.032,.009)
+  panel(green,0,-.216,.119,.134,.202,.046,.015)
+  panel(rim,0,-.168,.142,.093,.02,.01)
+  panel(dark,0,-.39,.04,.21,.165,.257,.037)
+  panel(plate,0,-.39,.157,.189,.131,.078,.021,.011)
+  panel(light,0,-.374,.196,.083,.014,.008)
+  panel(green,0,-.591,0,.197,.248,.238,.03)
+  panel(plate,0,-.586,.096,.166,.222,.1,.02,.013)
+  panel(rim,0,-.57,.146,.044,.165,.018,.005)
+  panel(dark,0,-.76,.034,.203,.13,.324,.025)
+  panel(plate,0,-.749,.15,.199,.083,.128,.022,.009)
+  return {upper,leg:finish('leg')}
+}
+
 // 10. Updating the loadout screen
 // The game draws Hardshell for anything above its original armor limit.
 // Read the actual suit from the preview so trying on gear, applying it
@@ -691,15 +859,44 @@ function buildFieldArmor(T,id) {
 function watchLoadout(combine,plates) {
   const selector = 'canvas[data-lo-doll][data-drawn]'
   const watched = new WeakSet()
+  // A modded gun name contains a colon, which is also the separator
+  // between fields. Find the mark and armor numbers after the full name.
+  function outfit(doll) {
+    const parts = doll.dataset.loDoll.split(':')
+    if (!/^\d+$/.test(parts[1])) parts.shift()
+    return {suit:Number(parts[2]),kit:Number(parts[4]?.replace(/^q/,''))}
+  }
   function ratings(well) {
     // The portrait label lists the suit third and the plates fifth.
     // A leading q means this Dropnaut uses the squad's choice of plates.
     const doll = well.querySelector(selector)
     if (!doll) return
-    const parts = doll.dataset.loDoll.split(':')
-    const suit = Number(parts[2])
-    if (![4,5,6].includes(suit)) return
-    const kit = Number(parts[4]?.replace(/^q/,''))
+    const {suit,kit} = outfit(doll)
+    // The stock speed readout only counts plate weight. Include the
+    // motors in the displayed pace, with the shield details underneath.
+    const row = well.nextElementSibling
+    if (row?.matches('.lo-stats')) {
+      const pace = row.children[1]
+      const tag = row.querySelector('[data-vanguard]')
+      if (suit === 7 && pace) {
+        const pct = Math.round(100 * vanguard.speed * (plates[kit]?.speed || 1))
+        const content = '<b>'+pct+'%</b>'
+        const title = pace.querySelector('i')?.outerHTML || ''
+        if (pace.innerHTML !== title+content) pace.innerHTML = title+content
+        if (!tag) {
+          const extra = document.createElement('span')
+          extra.dataset.vanguard = ''
+          extra.title = 'Recharges '+vanguard.rate+' points per second after '+vanguard.delay+' seconds without a hit'
+          extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+vanguard.capacity+'</b>'
+          row.append(extra)
+        }
+      } else if (tag) {
+        tag.remove()
+        const value = pace?.querySelector('b')
+        if (value) value.textContent = Math.round(100*(plates[kit]?.speed || 1))+'%'
+      }
+    }
+    if (![4,5,6,7].includes(suit)) return
     const stats = combine(suit,plates[kit] ? kit : 0)
 
     // Match the game's labels to the ratings in section 7. The screen
@@ -713,8 +910,7 @@ function watchLoadout(combine,plates) {
 
   function paint(c) {
     if (!c.matches(selector) || c.width !== 64 || c.height !== 100) return
-    const suit = Number(c.dataset.loDoll.split(':')[2])
-    if (![4,5,6].includes(suit)) return
+    const {suit} = outfit(c)
     const well = c.closest('.lo-well')
     // Apply can reset just the numbers without redrawing the portrait.
     // Check the four labels whenever the game rewrites this panel.
@@ -727,8 +923,9 @@ function watchLoadout(combine,plates) {
       }
       ratings(well)
     }
-    if (suit === 6) paintNightfall(c.getContext('2d'))
-    else paintPlates(c.getContext('2d'),suit)
+    if (suit === 7) paintVanguard(c.getContext('2d'))
+    else if (suit === 6) paintNightfall(c.getContext('2d'))
+    else if (suit === 4 || suit === 5) paintPlates(c.getContext('2d'),suit)
   }
 
   // Watch for portraits the game adds or redraws when the player changes
@@ -757,10 +954,75 @@ function watchLoadout(combine,plates) {
 // Bastion has bronze trim. Citadel has a wider blue visor and shoulder
 // guards. Keep the weapon and pouches that the game drew underneath.
 function fieldColors(suit) {
+  if (suit === 7) return {plate:'#607754',rim:'#9aa986',light:'#64e9ff',dark:'#162429'}
   return suit === 5
     ? {plate:'#374960',rim:'#7f94ab',light:'#7bd1ee',dark:'#1b252b'}
     : {plate:'#53594b',rim:'#93947b',light:'#edac5c',dark:'#1b252b'}
 }
+// Follow the same outline as the field model. The visor is offset by
+// one pixel to catch a reflection. Keep the player's gun visible.
+function paintVanguard(ctx) {
+  const {plate,rim,light,dark}=fieldColors(7)
+  const shade='#334a3e'
+  function block(color,x,y,w,h) {
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,w,h)
+  }
+  ctx.save()
+  ctx.resetTransform()
+  block(dark,22,6,20,15)
+  block(plate,23,4,18,6)
+  block(rim,25,3,14,2)
+  block(shade,29,3,6,4)
+  block(rim,24,8,16,1)
+  block('#b67323',24,10,16,4)
+  block('#ffaf36',25,10,14,3)
+  block('#ffe0a1',26,10,9,1)
+  block(shade,28,15,8,6)
+  for (const y of [17,19]) block(dark,30,y,4,1)
+  block(dark,19,21,26,17)
+  block(shade,20,53,24,5)
+  block(rim,28,54,8,3)
+  block(light,30,55,4,1)
+  for (const flip of [false,true]) {
+    const p=(color,x,y,w,h)=>block(color,flip ? 64-x-w : x,y,w,h)
+    // Face guard, shoulder cap, two chest halves and status lights.
+    p(shade,21,10,3,7)
+    p(rim,21,11,2,3)
+    p(plate,24,14,3,3)
+    p(plate,26,16,3,3)
+    p(dark,9,23,12,13)
+    p(shade,10,26,11,12)
+    p(plate,9,23,12,9)
+    p(plate,11,21,10,3)
+    p(rim,12,20,9,2)
+    p(rim,10,22,4,2)
+    p(dark,12,27,6,3)
+    p(light,13,28,4,1)
+    p(plate,20,24,11,10)
+    p(plate,25,33,6,3)
+    p(rim,21,24,5,1)
+    p(rim,26,25,5,1)
+    p(light,27,28,3,1)
+    p(plate,13,34,6,7)
+    p(rim,14,34,2,5)
+    // Thigh plates, boots and illuminated knees.
+    p(dark,21,58,10,37)
+    p(plate,21,58,10,10)
+    p(shade,23,59,6,8)
+    p(rim,24,61,4,1)
+    p(plate,21,69,10,6)
+    p(light,24,70,4,1)
+    p(shade,21,76,10,11)
+    p(plate,22,76,8,10)
+    p(rim,24,77,2,8)
+    p(dark,20,88,11,6)
+    p(plate,20,90,10,3)
+  }
+  for (const x of [14,17]) block('#d1d3b3',x,20,1,5)
+  ctx.restore()
+}
+
 function paintPlates(ctx,suit) {
   const heavy = suit === 5
   const {plate,rim,light,dark} = fieldColors(suit)

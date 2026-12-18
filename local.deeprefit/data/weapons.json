@@ -1,0 +1,243 @@
+[
+  {
+    "//": "Combat stats for each new gun. Mag is rounds per magazine. Mags counts the spares. Reload is in seconds.",
+    "table": "WDEF",
+    "add": {
+      "local.deeprefit:plasmaRifle": {
+        "cls": "rifle",
+        "sfx": "pulseRifle",
+        "prop": "local.deeprefit:plasmaRifleModel",
+        "energy": true,
+        "tracer": 4653031,
+        "eff": 27,
+        "range": 40,
+        "dmg": 57,
+        "matDmg": 21,
+        "ap": 4,
+        "acc": 0.73,
+        "modes": [
+          "single",
+          "burst",
+          "auto"
+        ],
+        "mode": "burst",
+        "rof": 0.105,
+        "cdSingle": 0.4,
+        "gap": 0.72,
+        "burstN": 3,
+        "autoN": [
+          5,
+          8
+        ],
+        "recoil": 0.095,
+        "recover": 1.85,
+        "supp": 0.12,
+        "suppR": 3,
+        "pen": 3,
+        "prec": 0.04,
+        "mag": 30,
+        "mags": 6,
+        "reload": 2.7
+      },
+      "local.deeprefit:railgun": {
+        "cls": "marksman",
+        "sfx": "railgun",
+        "prop": "local.deeprefit:railgunModel",
+        "tracer": 10345215,
+        "eff": 42,
+        "range": 58,
+        "dmg": 210,
+        "matDmg": 115,
+        "ap": 10,
+        "acc": 0.82,
+        "modes": [
+          "single"
+        ],
+        "mode": "single",
+        "rof": 2.35,
+        "cdSingle": 2.35,
+        "gap": 2.35,
+        "burstN": 1,
+        "autoN": [
+          1,
+          1
+        ],
+        "recoil": 0.62,
+        "recover": 1.1,
+        "supp": 0.24,
+        "suppR": 3.6,
+        "pen": 7,
+        "prec": 0.11,
+        "moveK": 0.84,
+        "mag": 4,
+        "mags": 7,
+        "reload": 4.2
+      },
+      "local.deeprefit:minigun": {
+        "cls": "mg",
+        "sfx": "hmg",
+        "prop": "local.deeprefit:minigunModel",
+        "tracer": 16755285,
+        "eff": 24,
+        "range": 42,
+        "dmg": 36,
+        "matDmg": 12,
+        "ap": 3,
+        "acc": 0.43,
+        "modes": [
+          "auto"
+        ],
+        "mode": "auto",
+        "rof": 0.048,
+        "cdSingle": 0.29,
+        "gap": 0.72,
+        "burstN": 12,
+        "autoN": [
+          18,
+          30
+        ],
+        "recoil": 0.044,
+        "recover": 1.65,
+        "supp": 0.24,
+        "suppR": 5.4,
+        "pen": 2,
+        "moveK": 0.72,
+        "mag": 180,
+        "mags": 3,
+        "reload": 6
+      },
+      "local.deeprefit:heavySniper": {
+        "cls": "marksman",
+        "sfx": "antiMateriel",
+        "prop": "local.deeprefit:heavySniperModel",
+        "tracer": 16767890,
+        "eff": 54,
+        "range": 68,
+        "dmg": 170,
+        "matDmg": 78,
+        "ap": 7,
+        "acc": 0.92,
+        "modes": [
+          "single"
+        ],
+        "mode": "single",
+        "rof": 1.76,
+        "cdSingle": 1.76,
+        "gap": 1.76,
+        "burstN": 1,
+        "autoN": [
+          1,
+          1
+        ],
+        "recoil": 0.58,
+        "recover": 1.22,
+        "supp": 0.17,
+        "suppR": 2.9,
+        "pen": 5,
+        "prec": 0.17,
+        "moveK": 0.89,
+        "mag": 6,
+        "mags": 6,
+        "reload": 3.8
+      }
+    }
+  },
+  {
+    "//": "Supply price and eligible roles. The two powered weapons also need Energy Weapons research.",
+    "table": "GUNS",
+    "add": {
+      "local.deeprefit:plasmaRifle": {
+        "cost": 96,
+        "roles": [
+          "leader",
+          "rifleman",
+          "gunner",
+          "medic",
+          "engineer",
+          "recon"
+        ],
+        "tech": "energyWeapons"
+      },
+      "local.deeprefit:railgun": {
+        "cost": 145,
+        "roles": [
+          "gunner",
+          "engineer",
+          "recon",
+          "rifleman"
+        ],
+        "tech": "energyWeapons"
+      },
+      "local.deeprefit:minigun": {
+        "cost": 130,
+        "roles": [
+          "gunner"
+        ]
+      },
+      "local.deeprefit:heavySniper": {
+        "cost": 115,
+        "roles": [
+          "recon"
+        ]
+      }
+    }
+  },
+  {
+    "//": "Text for the equipment cards. These names are separate from the permanent IDs stored in a save.",
+    "table": "WINFO",
+    "add": {
+      "local.deeprefit:plasmaRifle": {
+        "cls": "Plasma rifle",
+        "model": "PR-8 Corona",
+        "maker": "Deep Refit",
+        "cal": "Plasma cell",
+        "act": "Three-round pulse",
+        "kg": 5.2,
+        "side": "squad",
+        "d": [
+          "A bright turquoise pulse cuts through infantry armor.",
+          "Fire single bolts at range or switch to bursts up close."
+        ]
+      },
+      "local.deeprefit:railgun": {
+        "cls": "Railgun",
+        "model": "RG-12 Lancer",
+        "maker": "Deep Refit",
+        "cal": "8 mm dart",
+        "act": "Electromagnetic",
+        "kg": 10.3,
+        "side": "squad",
+        "d": [
+          "A dense dart hits hard through armor and cover.",
+          "Four shots per pack. Give the rails time to cool between shots."
+        ]
+      },
+      "local.deeprefit:minigun": {
+        "cls": "Minigun",
+        "model": "MG-6 Tempest",
+        "maker": "Deep Refit",
+        "cal": "6 mm belt",
+        "act": "Rotary",
+        "kg": 16.4,
+        "side": "squad",
+        "d": [
+          "Six barrels lay down a wide cone of suppressive fire.",
+          "A full belt carries 180 rounds. Reload behind cover."
+        ]
+      },
+      "local.deeprefit:heavySniper": {
+        "cls": "Heavy sniper rifle",
+        "model": "HS-14 Longwatch",
+        "maker": "Deep Refit",
+        "cal": "14 mm",
+        "act": "Semi-automatic",
+        "kg": 11.6,
+        "side": "squad",
+        "d": [
+          "A long-range rifle for picking off high-priority targets.",
+          "Pair with a spotter to make use of its full 68 m range."
+        ]
+      }
+    }
+  }
+]

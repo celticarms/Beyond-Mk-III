@@ -14,8 +14,6 @@ Bastion and Citadel now have their own 3D models on the battlefield. Bastion has
 
 Armor ratings, supply costs and Nightfall's abilities are unchanged.
 
-![Bastion above Citadel. Each loadout portrait appears beside front, side and rear views of the suit in Dropnauts.](docs/bastion-citadel.jpg)
-
 ## Loadout previews
 
 Bastion, Citadel and Nightfall now have distinct loadout portraits. Pick a suit to preview it. Press **Apply** and the four armor ratings stay on the selected suit. Cancel a change to see the previous loadout again.

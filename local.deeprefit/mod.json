@@ -1,7 +1,7 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.6.0",
-  "description": "Adds Mk IV and V firearm refits and Bastion, Citadel and Nightfall suits to Dropnaut loadouts. All three suits have distinct 3D models matching their loadout portraits. Nightfall costs 200 supply and grants 175 base HP, 40% extra damage reduction (60% for blasts), 75% less bleed buildup, 50% less suppression buildup, night vision and 55 m thermal spotting. Enemies spotted by Nightfall glow orange with a soft blue edge. Requires the Armoury and Fabrication Workshop.",
+  "version": "0.7.0",
+  "description": "Adds a plasma rifle, railgun, minigun and heavy sniper rifle, Mk IV and V firearm refits and four armored suits. Vanguard costs 1,500 supply for 500 base HP, 40% faster movement and a 300-point shield. Stay out of fire for five seconds to recharge 60 points per second. Vanguard retains Nightfall's extra protection, night vision and 55 m thermal spotting. Suits require the Armoury and Fabrication Workshop.",
   "script": "main.js"
 }

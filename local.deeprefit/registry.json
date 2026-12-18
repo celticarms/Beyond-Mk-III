@@ -1,0 +1,70 @@
+[
+  {
+    "id": "local.deeprefit:plasmaRifleModel",
+    "name": "PR-8 Corona plasma rifle",
+    "bbox": [
+      0.824,
+      0.207,
+      0.106
+    ],
+    "worlds": [
+      "units-friendly"
+    ],
+    "source": "module",
+    "placeholder": false,
+    "tags": [
+      "hand-weapon"
+    ]
+  },
+  {
+    "id": "local.deeprefit:railgunModel",
+    "name": "RG-12 Lancer railgun",
+    "bbox": [
+      1.113,
+      0.235,
+      0.084
+    ],
+    "worlds": [
+      "units-friendly"
+    ],
+    "source": "module",
+    "placeholder": false,
+    "tags": [
+      "hand-weapon"
+    ]
+  },
+  {
+    "id": "local.deeprefit:minigunModel",
+    "name": "MG-6 Tempest minigun",
+    "bbox": [
+      0.965,
+      0.302,
+      0.225
+    ],
+    "worlds": [
+      "units-friendly"
+    ],
+    "source": "module",
+    "placeholder": false,
+    "tags": [
+      "hand-weapon"
+    ]
+  },
+  {
+    "id": "local.deeprefit:heavySniperModel",
+    "name": "HS-14 Longwatch heavy sniper rifle",
+    "bbox": [
+      1.294,
+      0.258,
+      0.082
+    ],
+    "worlds": [
+      "units-friendly"
+    ],
+    "source": "module",
+    "placeholder": false,
+    "tags": [
+      "hand-weapon"
+    ]
+  }
+]

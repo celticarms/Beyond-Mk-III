@@ -7,7 +7,7 @@ export default async function setup(api) {
   install(api, core, await import(new URL('./assets/three-DNGhLaq4.js', document.baseURI).href))
 }
 
-export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility}, T) {
+export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility, oK: combat}, T) {
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
       suits.length !== 4 || suits[3].cost !== 32 || zones.length !== 4 ||
@@ -16,6 +16,57 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     throw Error('Beyond Mk III needs the original Dropnauts 0.1.0 equipment tables')
   }
   const dress = nightfall(T)
+  const protectedUnits = new WeakMap()
+  const wearing = u => u?.side === 'friendly' && u.armour === 6 && !u.isVehicle && !u.civilian
+  // Combat installs its damage handler lazily. Let it classify the hit and
+  // roll deflection first, before HP loss, wounds and knockout checks.
+  const wrapped = new WeakSet()
+  function bindCombat() {
+    const absorb = combat?.absorb
+    if (typeof absorb !== 'function' || wrapped.has(absorb)) return
+    function reinforced(u,amount,attacker,game,hit) {
+      const damage = absorb.call(this,u,amount,attacker,game,hit)
+      if (!wearing(u) || hit.zone === 'bleed') return damage
+      const scale = hit.zone === 'blast' ? .4 : .6
+      hit.soak = 1 - (1 - (hit.soak || 0)) * scale
+      return damage * scale
+    }
+    wrapped.add(reinforced)
+    combat.absorb = reinforced
+  }
+  function reinforce(u) {
+    const prior = protectedUnits.get(u)
+    if (!wearing(u)) {
+      if (prior) {
+        for (const [key,original] of prior) {
+          Object.defineProperty(u,key,{...original,value:u[key]})
+        }
+        protectedUnits.delete(u)
+      }
+      return
+    }
+    // Existing suits used 100 base HP. Native refits already include the
+    // new base. Preserve injury percentage and never revive a downed unit.
+    if (u.maxHp > 0 && u.maxHp < 175 && Number.isFinite(u.hp)) {
+      const max = u.maxHp + 75
+      if (u.hp > 0) u.hp = Math.min(1,u.hp/u.maxHp)*max
+      u.maxHp = max
+    }
+    if (prior) return
+    const fields = new Map()
+    for (const [key,factor] of [['bleed',.25],['suppressed',.5]]) {
+      const desc = Object.getOwnPropertyDescriptor(u,key)
+      if (!desc?.configurable || !desc.writable || !Number.isFinite(desc.value)) continue
+      let value = desc.value
+      fields.set(key,desc)
+      Object.defineProperty(u,key,{configurable:true,enumerable:desc.enumerable,
+        get() { return value },
+        set(next) {
+          value = next > value && wearing(u) ? value + (next-value)*factor : next
+        }})
+    }
+    protectedUnits.set(u,fields)
+  }
   const optics = new WeakMap()
   function vision(u) {
     if (u.armour === 6 && !optics.has(u)) {
@@ -85,9 +136,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
 
   function refresh(game) {
+    bindCombat()
     for (const u of game?.squad || []) {
       if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
       refit(u)
+      reinforce(u)
       vision(u)
       dress(u)
       // The unplated fallback caps at Hardshell. Use the native zone
@@ -115,14 +168,14 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
   }
 
-  api.registerSystem({name:'refits', siteLoaded:refresh, sight,
+  api.registerSystem({name:'refits', siteLoaded:refresh, liveRestore:refresh, sight,
     update(game) { refresh(game); thermal(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
   marks.push({name:'Mk IV', cost:60, dmg:1.3, recoil:.60, ap:1, needs},
              {name:'Mk V', cost:90, dmg:1.4, recoil:.50, ap:1, needs})
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
-             {name:'Nightfall', cost:200, hp:100, needs})
+             {name:'Nightfall', cost:200, hp:175, needs})
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4},
              {head:9, torso:10, arm:7, leg:8})

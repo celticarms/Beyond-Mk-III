@@ -2,7 +2,11 @@
 
 A Dropnauts mod for anyone who wants to keep upgrading their squad after Mk III. It adds two refits for existing firearms and three suits of armor. Build the **Armoury** and **Fabrication Workshop** to unlock them in the loadout screen.
 
-[Download 0.5.2](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.2/Beyond-Mk-III-0.5.2.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 12 versions](HISTORY.md)
+[Download 0.5.3](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.3/Beyond-Mk-III-0.5.3.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 13 versions](HISTORY.md)
+
+**Why are the comments so long?**
+
+I wrote this mod so you can learn from it, even if it's your first one. The extra detail explains why each part works and what to expect when you change it.
 
 ## What's new in 0.5.2
 

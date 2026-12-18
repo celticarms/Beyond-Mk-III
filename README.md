@@ -1,6 +1,6 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.1](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.1/Beyond-Mk-III-0.7.1.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.7.2](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.2/Beyond-Mk-III-0.7.2.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 ## Armor
 
@@ -9,9 +9,11 @@ Dropnauts mod · [Download 0.7.1](https://github.com/celticarms/Beyond-Mk-III/re
 | Bastion | 52 | 100 | 5 / 6 / 3 / 3 | Standard |
 | Citadel | 80 | 100 | 6 / 7 / 4 / 4 | Standard |
 | Nightfall | 200 | 175 | 9 / 10 / 7 / 8 | Night vision, 55 m thermals |
-| Vanguard | 1,500 | 500 | 12 / 14 / 10 / 11 | Night vision, 55 m thermals |
+| Vanguard | 3,000 | 500 | 12 / 14 / 10 / 11 | Full night vision, 100 m thermals, 150 m radar |
 
 **Vanguard** increases movement speed by 40%. Its 300-point shield recharges at 60 points per second after 5 seconds without a hit.
+
+Vanguard scans every 2 seconds. Amber dots mark last known positions on the minimap.
 
 Thermals require line of sight. Detected enemies glow orange with a blue edge.
 
@@ -37,7 +39,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.1.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.7.2.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 

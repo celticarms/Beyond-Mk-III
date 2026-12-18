@@ -18,7 +18,8 @@
 // These numbers control the suit and the readout in the loadout screen.
 // The shield holds 300 points. It waits 5 seconds after a hit, then
 // restores 60 points per second. A pace of 1.4 means 40% faster.
-const vanguard = {capacity:300, delay:5, rate:60, speed:1.4}
+const vanguard = {capacity:300, delay:5, rate:60, speed:1.4,
+  thermal:100, radar:150, sweep:2}
 
 // 1. Loading the mod
 // Look up the files Dropnauts loaded at startup. The names change with
@@ -40,7 +41,8 @@ export default async function setup(api) {
 
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
-export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility, oK: combat}, T) {
+export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
+  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop}, T) {
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5
   // Nightfall in 6 and Vanguard in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
@@ -101,6 +103,14 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // full meter unless selected so a whole squad won't clutter the map.
   function hud(ctx,game) {
     if (!game?.pr?.worldToScreen || !ctx) return
+    // The normal night message gives the squad's sight percentage. Show
+    // the suit's separate reading just underneath it when Vanguard is out.
+    if (radars.has(game) && game.atmos?.dark > 0 && typeof label === 'function' &&
+        typeof hudTop === 'function') {
+      const text = 'VANGUARD · NIGHT VISION 100% · RADAR '+vanguard.radar+' m'
+      label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',
+        {size:10,weight:700})
+    }
     for (const u of game.squad || []) {
       const pack = u[power]
       if (!pack || !active(u) || u.mesh?.visible === false ||
@@ -216,31 +226,46 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
   }
 
-  // Both night vision and thermal spotting use this check. A wearer must
+  // All three sensors use this check. A wearer must
   // be alive, on the ground and outdoors to help the squad see.
   function active(u) {
-    return wearing(u) && u.pos && !u.dead &&
+    return wearing(u) && u.pos && !u.dead && !u.downed &&
       !u.civilian && !u.isVehicle && !u.extracted && !u.boarded && !u.away &&
       !u.transit && !u.indoors && u.alive !== false
   }
 
-  // In low light, tell the game which patches of terrain to reveal.
-  // Each row gives a wearer's position and how far they can see with
-  // night vision. The rest of the squad keeps its usual sight settings.
+  // Vanguard cancels darkness. Storms and physical cover still matter
+  // just as they would at noon. Nightfall keeps its usual goggles.
+  const daylight = game => Math.max(0,1-(game.atmos?.stormCut || 0))
   function sight(game) {
-    if (!game?.squad || visibility(game) > .985) return null
-    const radius = range * visibility(game,true)
-    return game.squad.filter(active).map(u=>[u.pos.x,u.pos.z,radius,true,'nvg'])
+    if (!game?.squad || (!game.atmos?.dark && visibility(game) > .985)) return null
+    const normal = visibility(game,true)
+    return game.squad.filter(active).map(u=>{
+      const factor = u.armour === 7 ? daylight(game) : normal
+      return [u.pos.x,u.pos.z,range*factor,true,'nvg']
+    })
   }
 
-  // 4. Thermal spotting
+  // The game checks sight twice. The map uses the circles above, but a
+  // soldier deciding whether to engage has a separate night penalty.
+  // If goggles give 80% range, multiplying by 1 / 0.8 restores 100%.
+  // The gun's maximum range hasn't changed.
+  if (typeof adjustSight === 'function') adjustSight((game,u)=>{
+    if (!game?.atmos?.dark || u?.armour !== 7 || !active(u)) return 1
+    const factor = visibility(game,true)
+    return factor > 0 && factor < 1 ? Math.max(1,daylight(game)/factor) : 1
+  })
+
+  // 4. Thermal spotting and radar
   // Each mission keeps a list of enemies the suits have spotted. Each entry
   // holds the glow you see on screen and the time it should disappear.
   const scans = new WeakMap()
+  const radars = new WeakMap()
   const heat = heatSignatures(T)
 
   // Remove the glows from the enemy models and forget the old scan times.
   function clearContacts(game) {
+    radars.delete(game)
     const scan = scans.get(game)
     if (!scan) return
     for (const contact of scan.contacts.values()) contact.glow.removeFromParent()
@@ -254,11 +279,77 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     refresh(game)
   }
 
+  // Ignore passengers, noncombatants and anything that's left the field.
+  // The vehicle itself can still show up as one contact.
+  function threat(t) {
+    return t?.side === 'hostile' && t.pos && !t.dead && !t.downed && t.alive !== false &&
+      !t.civilian && !t.neutral && !t.calm && !t.structure && !t.extracted &&
+      !t.boarded && !t.indoors && !t.mounted && !t.away && !t.transit
+  }
+
+  // Take a snapshot every two mission seconds. A wall can hide a heat
+  // signature, but radar can still report a position on the minimap.
+  // Store only the last reading. Moving targets can leave that spot
+  // before the next sweep, and a radar return never grants a firing lock.
+  function sweep(game) {
+    const now = game?.time
+    if (!Number.isFinite(now) || !game.enemies) return radars.delete(game)
+    const sources = (game.squad || []).filter(u=>u?.armour === 7 && active(u))
+    if (!sources.length) return radars.delete(game)
+    const last = radars.get(game)
+    if (last && last.site === game.site && now >= last.time && now-last.time < vanguard.sweep &&
+        last.sources.length === sources.length && last.sources.every((s,i)=>s.owner === sources[i])) return
+    const origins = sources.map(owner=>({owner,x:owner.pos.x,z:owner.pos.z}))
+    const contacts = new Map()
+    for (const target of game.enemies) {
+      if (!threat(target)) continue
+      const {x,z} = target.pos
+      if (origins.some(p=>(p.x-x)**2+(p.z-z)**2 <= vanguard.radar**2)) {
+        contacts.set(target,{x,z})
+      }
+    }
+    radars.set(game,{site:game.site,time:now,sources:origins,contacts})
+  }
+
+  // Use the game's map coordinates so the sweep follows map zoom. The
+  // thin blue ring shows the scan area. Amber pips are last-known contacts.
+  // The game's own markers take over once a target is visible on the map.
+  function minimap(ctx,project,game) {
+    const scan = radars.get(game)
+    if (!scan || scan.site !== game.site) return
+    const age = (game.time-scan.time)/vanguard.sweep
+    if (age < 0 || age >= 1) return
+    ctx.save()
+    ctx.lineWidth = 1
+    ctx.strokeStyle = '#71e7f4'
+    ctx.globalAlpha = .36*(1-age)
+    for (const source of scan.sources) {
+      const [x,z] = project(source.x,source.z)
+      const [edge] = project(source.x+vanguard.radar,source.z)
+      ctx.beginPath()
+      ctx.arc(x,z,Math.abs(edge-x)*age,0,Math.PI*2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1-.38*age
+    ctx.fillStyle = '#ffb652'
+    ctx.strokeStyle = '#341e13'
+    for (const [target,point] of scan.contacts) {
+      if (!threat(target) || (game.fog?.seen?.(target.pos.x,target.pos.z) &&
+          (!target.stealth || target.mesh?.visible))) continue
+      const [x,z] = project(point.x,point.z)
+      ctx.beginPath()
+      ctx.arc(x,z,2.1,0,Math.PI*2)
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
   // Thermal spotting reveals individual enemies even in daylight. The
   // surrounding terrain can stay hidden. Guns keep their usual range.
   function thermal(game) {
     const now = game?.time
-    if (!Number.isFinite(now) || !game.nav?.los || !game.enemies) return clearContacts(game)
+    if (!Number.isFinite(now) || !game.enemies) return clearContacts(game)
     // Start over if the squad moved to a new site or the mission clock
     // went backwards, as it can when loading an earlier save.
     let scan = scans.get(game)
@@ -289,13 +380,13 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     for (const u of game.squad || []) {
       if (!active(u)) continue
       const {x,z} = u.pos
+      const reach = u.armour === 7 ? vanguard.thermal : 55
       for (const t of game.enemies) {
-        if (!t?.pos || t.dead || t.alive === false || t.structure || t.civilian ||
-            t.side === 'friendly' || t.extracted || t.boarded || t.indoors || t.away) continue
+        if (!threat(t)) continue
         const {x:tx,z:tz} = t.pos
-        // Skip enemies over 55 meters away or behind cover that blocks
-        // the wearer's line of sight. The distance check uses squared meters.
-        if ((x-tx)**2 + (z-tz)**2 > 55**2 || !game.nav.los(x,z,tx,tz)) continue
+        // Nightfall reaches 55 m and Vanguard reaches 100 m. Both need a
+        // clear line of sight before they can show a heat signature.
+        if ((x-tx)**2 + (z-tz)**2 > reach**2 || !game.nav?.los?.(x,z,tx,tz)) continue
 
         // Spot the enemy for half a second. Keep a longer sighting if a
         // drone or another source has already revealed the same target.
@@ -402,8 +493,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Tell Dropnauts when to run each part. Check gear in the campaign and
   // in missions, run scans during missions and clear glows back on the ship.
   api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
-    hud,
-    update(game,dt) { refresh(game,dt); thermal(game) },
+    hud, minimap,
+    update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
 
   // 7. Upgrade prices and stats
@@ -417,7 +508,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
              {name:'Nightfall', cost:200, hp:175, needs},
-             {name:'Vanguard', cost:1500, hp:500, needs})
+             {name:'Vanguard', cost:3000, hp:500, needs})
 
   // Each row gives protection for four body parts. Keep the rows in the
   // same order as the suits above. Higher ratings mean better protection.
@@ -956,7 +1047,9 @@ function watchLoadout(combine,plates) {
         if (!tag) {
           const extra = document.createElement('span')
           extra.dataset.vanguard = ''
-          extra.title = 'Recharges '+vanguard.rate+' points per second after '+vanguard.delay+' seconds without a hit'
+          extra.title = 'Recharges '+vanguard.rate+' points per second after '+vanguard.delay+
+            ' seconds without a hit. Full night vision, '+vanguard.thermal+' m thermal and '+
+            vanguard.radar+' m radar. Amber dots on the minimap refresh every '+vanguard.sweep+' seconds.'
           extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+vanguard.capacity+'</b>'
           row.append(extra)
         }

@@ -8,13 +8,20 @@
 // In this file, u means one unit, t means a target and T holds the 3D tools.
 
 // 1. Loading the mod
-// Find the game file that Dropnauts loaded at startup. Its name can change
-// between updates. If the name is missing, try the last known one.
+// Look up the files Dropnauts loaded at startup. The names change with
+// game updates and the game can clear its list of downloads before mods run.
 export default async function setup(api) {
-  const url = performance.getEntriesByType('resource').map(r => r.name)
-    .find(name => /\/assets\/boot-[\w-]+\.js$/.test(name))
-  const core = await import(url || new URL('./assets/boot-DDGX5QbZ.js', document.baseURI).href)
-  install(api, core, await import(new URL('./assets/three-DNGhLaq4.js', document.baseURI).href))
+  const files = [...document.querySelectorAll('link[rel="modulepreload"]')].map(link=>link.href)
+    .concat(performance.getEntriesByType('resource').map(r=>r.name))
+  const asset = name => new URL('./assets/'+name, document.baseURI).href
+  const find = pattern => files.find(url=>pattern.test(url) && url.startsWith(asset('')))
+  const boot = find(/\/boot-[\w-]+\.js$/)
+  const three = find(/\/three-[\w-]+\.js$/)
+  // On builds that don't list the startup file, try the current release
+  // and then the earlier build that first supported Nightfall.
+  const core = boot ? await import(boot) : await import(asset('boot-Ic72MHNm.js'))
+    .catch(()=>import(asset('boot-DDGX5QbZ.js')))
+  install(api, core, await import(three || asset('three-DNGhLaq4.js')))
 }
 
 // Give the game's short names readable ones. For example, eq becomes
@@ -328,8 +335,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
              {head:6, torso:7, arm:4, leg:4},
              {head:9, torso:10, arm:7, leg:8})
 
-  // Start watching the loadout screen. Skip this in tests without a screen.
-  if (typeof document !== 'undefined') watchLoadout(zones[6])
+  // Use the same armor and plate calculation for the viewer and combat.
+  if (typeof document !== 'undefined') watchLoadout(combine,plates)
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
 }
 
@@ -538,24 +545,50 @@ function nightfall(T) {
 }
 
 // 10. Updating the loadout screen
-// The game normally shows Hardshell for higher armor tiers. When the
-// player picks Nightfall, replace the portrait and its four armor ratings.
-function watchLoadout(stats) {
+// The game draws Hardshell for anything above its original armor limit.
+// Read the actual suit from the preview so trying on gear, applying it
+// and switching to another Dropnaut all show the right protection.
+function watchLoadout(combine,plates) {
   const selector = 'canvas[data-lo-doll][data-drawn]'
-  function paint(c) {
-    // The third part of the portrait's label is the armor number.
-    // Only draw over a 64 by 100 pixel portrait wearing suit 6.
-    if (c.dataset.loDoll.split(':')[2] !== '6' || c.width !== 64 || c.height !== 100) return
+  const watched = new WeakSet()
+  function ratings(well) {
+    // The portrait label lists the suit third and the plates fifth.
+    // A leading q means this Dropnaut uses the squad's choice of plates.
+    const doll = well.querySelector(selector)
+    if (!doll) return
+    const parts = doll.dataset.loDoll.split(':')
+    const suit = Number(parts[2])
+    if (![4,5,6].includes(suit)) return
+    const kit = Number(parts[4]?.replace(/^q/,''))
+    const stats = combine(suit,plates[kit] ? kit : 0)
 
     // Match the game's labels to the ratings in section 7. The screen
     // says "arms" and "legs" where the armor list says "arm" and "leg".
-    const well = c.closest('.lo-well')
     for (const [zone,value] of Object.entries(stats)) {
       const key = zone === 'arm' || zone === 'leg' ? zone+'s' : zone
-      const label = well?.querySelector('.lo-zone--'+key+' b')
+      const label = well.querySelector('.lo-zone--'+key+' b')
       if (label && label.textContent !== String(value)) label.textContent = String(value)
     }
-    paintNightfall(c.getContext('2d'))
+  }
+
+  function paint(c) {
+    if (!c.matches(selector) || c.width !== 64 || c.height !== 100) return
+    const suit = Number(c.dataset.loDoll.split(':')[2])
+    if (![4,5,6].includes(suit)) return
+    const well = c.closest('.lo-well')
+    // Apply can reset just the numbers without redrawing the portrait.
+    // Check the four labels whenever the game rewrites this panel.
+    if (well) {
+      if (!watched.has(well)) {
+        new MutationObserver(()=>ratings(well)).observe(well,{
+          subtree:true,childList:true,characterData:true
+        })
+        watched.add(well)
+      }
+      ratings(well)
+    }
+    if (suit === 6) paintNightfall(c.getContext('2d'))
+    else paintPlates(c.getContext('2d'),suit)
   }
 
   // Watch for portraits the game adds or redraws when the player changes
@@ -580,7 +613,54 @@ function watchLoadout(stats) {
   document.querySelectorAll(selector).forEach(paint)
 }
 
-// 11. Drawing the small Nightfall portrait
+// 11. Drawing the loadout portraits
+// Bastion has bronze trim. Citadel has a wider blue visor and shoulder
+// guards. Keep the weapon and pouches that the game drew underneath.
+function paintPlates(ctx,suit) {
+  const heavy = suit === 5
+  const plate = heavy ? '#374960' : '#53594b'
+  const rim = heavy ? '#7f94ab' : '#93947b'
+  const light = heavy ? '#7bd1ee' : '#edac5c'
+  const dark = '#1b252b'
+  function box(color,x,y,w,h) {
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,w,h)
+  }
+  ctx.save()
+  ctx.resetTransform()
+  // Helmet shell, brow, visor and chin guard.
+  box(dark,23,5,18,14)
+  box(plate,24,4,16,6)
+  box(rim,26,3,12,2)
+  box(rim,23,8,18,1)
+  box(light,heavy?24:26,11,heavy?16:12,2)
+  box(plate,26,15,12,4)
+  box(dark,29,16,6,2)
+  box(plate,21,22,22,6)
+  box(rim,23,22,18,1)
+  for (const mirror of [false,true]) {
+    const p=(color,x,y,w,h)=>box(color,mirror?64-x-w:x,y,w,h)
+    // Shoulder pads and chest plates leave the center clear for equipment.
+    const x=heavy?10:12
+    p(dark,x,22,22-x,10)
+    p(plate,x+1,22,20-x,9)
+    p(rim,x+2,22,19-x,2)
+    p(light,x+2,27,4,1)
+    p(plate,20,26,4,12)
+    p(rim,20,26,1,10)
+    // Reinforced thighs, knees and shins.
+    p(plate,22,58,9,28)
+    p(rim,22,58,8,2)
+    p(dark,21,68,11,8)
+    p(rim,22,68,9,6)
+    p(plate,23,69,7,4)
+    p(light,24,70,5,1)
+    p(rim,23,77,2,8)
+  }
+  ctx.restore()
+}
+
+// Nightfall covers the whole body, including the boots and silver visor.
 // The loadout picture is made of colored rectangles. Leave room across
 // the middle for the weapon the game already drew.
 export function paintNightfall(ctx) {

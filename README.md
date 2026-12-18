@@ -2,13 +2,19 @@
 
 A Dropnauts mod for anyone who wants to keep upgrading their squad after Mk III. It adds two refits for existing firearms and three suits of armor. Build the **Armoury** and **Fabrication Workshop** to unlock them in the loadout screen.
 
-[Download 0.5.1 with comments](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.1-learning/Beyond-Mk-III-0.5.1-learning.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 11 versions](HISTORY.md)
+[Download 0.5.2](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.2/Beyond-Mk-III-0.5.2.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 12 versions](HISTORY.md)
 
-**Compatibility** — The latest test run stopped because the test script looks for internal names that changed in a newer build of Dropnauts 0.1.0. Gameplay on that build is unverified.
+## What's new in 0.5.2
+
+Bastion, Citadel and Nightfall now have distinct loadout portraits. Pick a suit to preview it. Press **Apply** and the four armor ratings stay on the selected suit. Cancel a change to see the previous loadout again.
+
+![Loadout portraits from left to right showing Hardshell, Bastion, Citadel and Nightfall](docs/loadout.jpg)
+
+This release also fixes a startup failure after a game update renamed a file. The automated tests passed on Dropnauts 0.1.0, Steam build 27492408. We checked armor selection, Apply, Cancel and Nightfall thermals in a copied mission.
 
 ## Nightfall thermals
 
-In **0.5.1**, enemies picked up by Nightfall glow orange with a soft blue edge. The top row shows the enemies before the scan. The bottom row shows them with thermals active.
+Enemies picked up by Nightfall glow orange with a soft blue edge. The top row shows the enemies before the scan. The bottom row shows them with thermals active.
 
 ![Four enemies before and during a Nightfall scan](docs/thermal.jpg)
 

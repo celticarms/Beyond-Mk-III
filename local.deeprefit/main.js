@@ -1,5 +1,9 @@
-// The loadout and refit views share these tables with the boot module.
-// Reuse the loaded module. Never edit app.asar or import a second build.
+// Beyond Mk III adds two weapon upgrades and three suits to the loadout menu.
+// Dropnauts stops applying weapon bonuses at Mk III, so this script also
+// makes sure the higher marks work when a Dropnaut fires.
+//
+// Use the equipment lists and 3D tools the game already loaded. The game
+// saves your gear choices as usual. Its original files stay untouched.
 export default async function setup(api) {
   const url = performance.getEntriesByType('resource').map(r => r.name)
     .find(name => /\/assets\/boot-[\w-]+\.js$/.test(name))
@@ -8,6 +12,8 @@ export default async function setup(api) {
 }
 
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility, oK: combat}, T) {
+  // The game uses numbers to tell suits and weapon marks apart. Stop if
+  // an update or another mod has changed the lists we rely on.
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
       suits.length !== 4 || suits[3].cost !== 32 || zones.length !== 4 ||
@@ -17,14 +23,18 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
   const dress = nightfall(T)
   const protectedUnits = new WeakMap()
+  // Here, u means one unit. Armor 4 is Bastion, 5 is Citadel and 6 is Nightfall.
   const wearing = u => u?.side === 'friendly' && u.armour === 6 && !u.isVehicle && !u.civilian
-  // Combat installs its damage handler lazily. Let it classify the hit and
-  // roll deflection first, before HP loss, wounds and knockout checks.
+  // The game loads its damage rules when combat starts. Wait until they're
+  // ready and add Nightfall's protection once so the bonus can't stack.
   const wrapped = new WeakSet()
   function bindCombat() {
     const absorb = combat?.absorb
     if (typeof absorb !== 'function' || wrapped.has(absorb)) return
     function reinforced(u,amount,attacker,game,hit) {
+      // Let the game check armor and deflection first. If 10 points of damage
+      // get through, the wearer takes 4 from a blast or 6 from other hits.
+      // Damage from ongoing bleeding passes through unchanged.
       const damage = absorb.call(this,u,amount,attacker,game,hit)
       if (!wearing(u) || hit.zone === 'bleed') return damage
       const scale = hit.zone === 'blast' ? .4 : .6
@@ -37,6 +47,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   function reinforce(u) {
     const prior = protectedUnits.get(u)
     if (!wearing(u)) {
+      // Taking the suit off restores normal bleeding and suppression rules.
+      // Keep whatever bleeding and suppression the wearer already has.
       if (prior) {
         for (const [key,original] of prior) {
           Object.defineProperty(u,key,{...original,value:u[key]})
@@ -45,14 +57,16 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       }
       return
     }
-    // Existing suits used 100 base HP. Native refits already include the
-    // new base. Preserve injury percentage and never revive a downed unit.
+    // Older saves gave Nightfall 100 base HP. Add the missing 75 HP while
+    // keeping the same percentage of health. A unit at zero stays at zero.
     if (u.maxHp > 0 && u.maxHp < 175 && Number.isFinite(u.hp)) {
       const max = u.maxHp + 75
       if (u.hp > 0) u.hp = Math.min(1,u.hp/u.maxHp)*max
       u.maxHp = max
     }
     if (prior) return
+    // Nightfall cuts new bleeding by 75% and new suppression by 50%.
+    // Healing and recovery still work at their usual speed.
     const fields = new Map()
     for (const [key,factor] of [['bleed',.25],['suppressed',.5]]) {
       const desc = Object.getOwnPropertyDescriptor(u,key)
@@ -68,6 +82,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     protectedUnits.set(u,fields)
   }
   const optics = new WeakMap()
+  // Remember whether the Dropnaut already had night vision so changing
+  // out of Nightfall restores their previous setting.
   function vision(u) {
     if (u.armour === 6 && !optics.has(u)) {
       optics.set(u, Object.getOwnPropertyDescriptor(u,'nvg'))
@@ -79,22 +95,27 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       optics.delete(u)
     }
   }
+  // Nightfall's sensors work only while the wearer is deployed outdoors.
   function active(u) {
     return u?.armour === 6 && u.side === 'friendly' && u.pos && !u.dead &&
       !u.civilian && !u.isVehicle && !u.extracted && !u.boarded && !u.away &&
       !u.transit && !u.indoors && u.alive !== false
   }
-  // Mirror the game's NVG fog source without buying or toggling squad gear.
+  // In low light, use the game's night vision rules to show more terrain
+  // around each wearer. The squad's night vision setting stays as it was.
   function sight(game) {
     if (!game?.squad || visibility(game) > .985) return null
     const radius = range * visibility(game,true)
     return game.squad.filter(active).map(u=>[u.pos.x,u.pos.z,radius,true,'nvg'])
   }
   const scans = new WeakMap()
+  // Thermal spotting reveals individual enemies to the squad, even in daylight.
+  // The surrounding terrain can stay hidden. Guns still have their usual range.
   function thermal(game) {
     const now = game?.time
     if (!Number.isFinite(now) || !game.nav?.los || !game.enemies) return
     const last = scans.get(game)
+    // Leave at least 0.2 seconds of game time between scans.
     if (now >= last && now-last < .2) return
     scans.set(game,now)
     for (const u of game.squad || []) {
@@ -104,6 +125,9 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
         if (!t?.pos || t.dead || t.alive === false || t.structure || t.civilian ||
             t.side === 'friendly' || t.extracted || t.boarded || t.indoors || t.away) continue
         const {x:tx,z:tz} = t.pos
+        // The target must be within 55 meters and in clear line of sight.
+        // Each scan keeps the enemy visible for half a second, or longer
+        // if something else, like a drone mast, already spotted them.
         if ((x-tx)**2 + (z-tz)**2 <= 55**2 && game.nav.los(x,z,tx,tz))
           t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
       }
@@ -114,12 +138,14 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   const originals = new WeakMap()
   const assigned = new WeakMap()
 
-  // Normal gunfire caps its multipliers at Mk III. Apply only the remainder
-  // to the individual primary weapon, leaving the shared gun table untouched.
+  // Apply the upgrade to this Dropnaut's primary firearm. Other units can
+  // carry the same kind of gun without getting the bonus.
   function refit(u) {
     const base = originals.get(u.w) || u.w
     if (!base || base !== guns[u.weaponKey] || u.sidearm) return
     const mark = marks[u.gunMk]
+    // The game counts from zero, so Mk IV is 3 and Mk V is 4.
+    // Special weapons, melee attacks and lobbed shots keep their usual stats.
     if (!mark || u.gunMk < 3 || base.special || base.melee || base.lob || !base.dmg) {
       u.w = base
       return
@@ -127,6 +153,9 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     let cache = variants.get(base)
     if (!cache) variants.set(base, cache = new Map())
     if (!cache.has(mark)) {
+      // Combat already gives Mk III its bonus. For example, a shot worth
+      // 100 damage at Mk I becomes 120 at Mk III. Mk IV should reach 130,
+      // so multiply by 130/120. Use the same approach for recoil.
       const gun = {...base, dmg:base.dmg * mark.dmg / marks[2].dmg,
         recoil:(base.recoil || 0) * mark.recoil / marks[2].recoil}
       originals.set(gun, base)
@@ -143,14 +172,14 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       reinforce(u)
       vision(u)
       dress(u)
-      // The unplated fallback caps at Hardshell. Use the native zone
-      // override, recomputing it whenever the suit or plate kit changes.
+      // Without plates, the game normally stops at Hardshell. Compare the
+      // suit and plate ratings for each body part and use the higher one.
       if (u.armour === 4 || u.armour === 5 || u.armour === 6) {
         const kit = plates[u.plateKit] ? u.plateKit : 0
         const current = combine(u.armour, kit)
         if (!assigned.has(u)) {
-          // The save writer enumerates unit fields. Only persist the suit
-          // index, so taking the suit off after a reload clears protection.
+          // Save the equipment choices and work out protection again on load.
+          // That way, taking a suit off also removes its protection.
           const before = Object.getOwnPropertyDescriptor(u, 'zones')
           Object.defineProperty(u, 'zones', {configurable:true, writable:true,
             enumerable:false, value:current})
@@ -168,14 +197,19 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
   }
 
+  // Recheck gear when a mission starts, a save loads or the squad changes
+  // equipment. Run thermal scans during tactical play.
   api.registerSystem({name:'refits', siteLoaded:refresh, liveRestore:refresh, sight,
     update(game) { refresh(game); thermal(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
+  // Each weapon price is the supply cost for one step up. Damage and recoil
+  // are relative to Mk I. For example, .60 means 60% of the original recoil.
   marks.push({name:'Mk IV', cost:60, dmg:1.3, recoil:.60, ap:1, needs},
              {name:'Mk V', cost:90, dmg:1.4, recoil:.50, ap:1, needs})
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
              {name:'Nightfall', cost:200, hp:175, needs})
+  // These protection ratings follow the suit order above. Higher is better.
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4},
              {head:9, torso:10, arm:7, leg:8})
@@ -183,7 +217,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
 }
 
-// Attach to the animated torso. Geometry and materials are shared across the squad.
+// Nightfall's appearance on the battlefield. Build one suit and give each
+// wearer a copy that moves with their upper body and legs.
 function nightfall(T) {
   const worn = new WeakMap()
   let model
@@ -195,6 +230,7 @@ function nightfall(T) {
     const glass = new T.K({color:0xd6e1e8,metalness:.32,roughness:.19,emissive:0x455463})
     const glint = new T.w({color:0xf5fbff}), shine = new T.w({color:0xa0edff})
     const stripe = steel(0xe69338)
+    // Each panel is a box. Choose its finish, position, size and angle.
     function panel(mat,x,y,z,w,h,d,roll=0,yaw=0) {
       const part = new T.v(cube,mat)
       part.position.set(x,y,z)
@@ -202,6 +238,7 @@ function nightfall(T) {
       part.rotation.set(0,yaw,roll)
       root.add(part)
     }
+    // Helmet, visor and chin guard.
     panel(shell,0,.714,0,.336,.22,.34)
     panel(edge,0,.827,-.013,.265,.048,.29)
     panel(seal,0,.677,.171,.31,.145,.054)
@@ -212,6 +249,7 @@ function nightfall(T) {
     panel(shell,0,.599,.17,.152,.069,.083)
     panel(seal,0,.594,.214,.086,.02,.01)
     panel(seal,0,.32,.017,.46,.344,.318)
+    // Repeat the side panels on the left and right of the helmet and chest.
     for (const sign of [-1,1]) {
       panel(glass,sign*.118,.704,.194,.068,.061,.016,0,sign*.38)
       panel(edge,sign*.171,.669,.008,.046,.122,.15)
@@ -225,7 +263,8 @@ function nightfall(T) {
     panel(shine,.113,.418,.213,.073,.014,.008,.14)
     panel(seal,0,.069,0,.438,.143,.311)
     panel(edge,0,.091,.163,.124,.078,.032)
-    // Each leg pivots at the hip, .82 above the ground.
+    // Build one armored leg from hip to boot. The hip is the starting
+    // point, so a negative y places a piece below the hip.
     root = leg
     panel(seal,0,-.391,0,.183,.764,.195)
     panel(shell,0,-.186,0,.196,.304,.227)
@@ -240,6 +279,8 @@ function nightfall(T) {
     panel(shell,0,-.748,.137,.192,.083,.122)
     return {upper,leg}
   }
+  // Remove the old pieces if the wearer changes suits or the game redraws
+  // their body. This keeps two copies from appearing on the same Dropnaut.
   return u => {
     const upper = u.armour === 6 && u.body?.upper
     const old = worn.get(u)
@@ -263,8 +304,8 @@ function nightfall(T) {
   }
 }
 
-// The vanilla doll and its four numeric labels clamp armour to index 3.
-// Paint after the game draws its weapon, leaving that strip intact.
+// The loadout screen normally shows Hardshell for higher armor tiers.
+// When Nightfall is selected, draw its suit and show its four armor ratings.
 function watchLoadout(stats) {
   const selector = 'canvas[data-lo-doll][data-drawn]'
   function paint(c) {
@@ -277,6 +318,7 @@ function watchLoadout(stats) {
     }
     paintNightfall(c.getContext('2d'))
   }
+  // The game redraws the preview when you switch gear. Update it each time.
   const observer = new MutationObserver(records => {
     const dolls = new Set()
     for (const r of records) {
@@ -294,6 +336,8 @@ function watchLoadout(stats) {
   document.querySelectorAll(selector).forEach(paint)
 }
 
+// Draw the small loadout portrait with colored rectangles. Leave room
+// across the middle for the weapon the game already drew.
 export function paintNightfall(ctx) {
   const ink='#111a23', dark='#24313d', shell='#394c5c', rim='#62798a', light='#92a9b6'
   const amber='#f2a43c', ice='#a4f4ff'
@@ -324,6 +368,7 @@ export function paintNightfall(ctx) {
   box(shell,24,36,16,4)
   box(ink,22,53,20,5)
   box(rim,29,54,6,2)
+  // Draw the same shoulder, arm and leg on each side of the portrait.
   for (const mirror of [false,true]) {
     const p=(color,x,y,w,h)=>box(color,mirror?64-x-w:x,y,w,h)
     p(rim,22,10,2,6)

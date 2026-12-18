@@ -617,6 +617,7 @@ function battlefieldArmor(T) {
         old.left?.parent === (u.body.legL ?? undefined) &&
         old.right?.parent === (u.body.legR ?? undefined)) return
     if (old) {
+      old.removeSleeves?.()
       for (const piece of [old.upper,old.left,old.right]) piece?.removeFromParent()
       worn.delete(u)
     }
@@ -635,7 +636,48 @@ function battlefieldArmor(T) {
       parent.add(piece)
       return piece
     }
-    worn.set(u,{id,upper:suit,left:greave(u.body.legL),right:greave(u.body.legR)})
+    const removeSleeves = id === 7 ? coverArms(T,u,suit,model) : null
+    worn.set(u,{id,upper:suit,left:greave(u.body.legL),right:greave(u.body.legR),removeSleeves})
+  }
+}
+
+// Dropnauts draws the arms separately from the torso. The four poses in
+// anim.al tell us where each upper arm and forearm is in the current
+// frame. Following those poses keeps the gloves on the weapon grips.
+function coverArms(T,u,suit,model) {
+  const body = u.body
+  const sleeves = new T.J()
+  sleeves.name = 'Vanguard sleeves'
+  // The arm poses already include the soldier's lean. Undo the extra
+  // tilt that the breastplate needs, so the sleeves won't lean twice.
+  sleeves.rotation.x = -suit.rotation.x
+  suit.add(sleeves)
+
+  // A dark undersuit covers the skin between the moving plates. Give this
+  // soldier a new color so other soldiers can keep their original sleeves.
+  const original = body.foreCol
+  const lining = new T.C(fieldColors(7).dark)
+  body.foreCol = lining
+  for (let i=0;i<4;i++) {
+    const side = i<2 ? 'L' : 'R'
+    const guard = (i%2 ? model.gauntlet : model.arm).clone()
+    guard.name += ' '+side
+    // Read the pose when the scene is drawn, including while aiming,
+    // reloading and changing stance between game updates.
+    guard.updateMatrix = function() {
+      const pose = u.anim?.al?.[i]
+      this.visible = !u.armGone?.[side] && pose?.length === 16 && pose[15] === 1
+      if (!this.visible) return
+      this.matrix.fromArray(pose)
+      this.matrixWorldNeedsUpdate = true
+    }
+    guard.updateMatrix()
+    sleeves.add(guard)
+  }
+  // Removing the torso also removes its sleeves. Restore the original
+  // forearm color unless a different outfit has already replaced it.
+  return () => {
+    if (body.foreCol === lining) body.foreCol = original
   }
 }
 
@@ -655,6 +697,7 @@ function buildFieldArmor(T,id) {
     const group = new T.J()
     group.name = name+' '+part
     for (const [faces,material] of [[solid,metal],[lit,glass]]) {
+      if (!faces.length) continue
       const positions = [], colors = []
       for (const [color,a,b,c] of faces) {
         positions.push(...a,...b,...c)
@@ -836,6 +879,33 @@ function buildVanguard(panel,finish) {
   }
   const upper=finish('upper')
 
+  // The shoulder is the starting point. The elbow sits 27 cm below it.
+  // Wrap the upper arm in green plates with a dark flexible elbow joint.
+  panel(dark,0,-.133,0,.144,.29,.144,.04)
+  panel(green,0,-.145,0,.166,.161,.166,.042)
+  panel(plate,0,-.137,0,.176,.115,.176,.044,.008)
+  panel(rim,0,-.189,0,.173,.014,.173,.042)
+  panel(dark,0,-.255,0,.15,.103,.15,.042,.012)
+  const arm=finish('arm')
+
+  // Start again at the elbow. The bracer tapers toward the wrist, and
+  // the glove reaches past the end of the hand even with a bent elbow.
+  panel(dark,0,-.123,0,.133,.269,.133,.039)
+  panel(green,0,-.021,0,.158,.084,.158,.045,.012)
+  panel(plate,0,-.131,0,.154,.154,.154,.041)
+  panel(rim,0,-.071,0,.165,.028,.165,.044,.003)
+  panel(green,0,-.158,0,.16,.076,.16,.042,.003)
+  panel(plate,0,-.164,0,.162,.038,.162,.043)
+  for (const side of [-1,1]) {
+    panel(light,side*.081,-.16,0,.006,.014,.054,.002)
+  }
+  panel(dark,0,-.227,0,.145,.045,.145,.041)
+  panel(rim,0,-.219,0,.148,.012,.148,.039)
+  panel(dark,0,-.309,.005,.133,.137,.145,.038,.004)
+  panel(green,0,-.306,.005,.142,.074,.152,.04)
+  panel(dark,0,-.36,.005,.118,.04,.124,.03)
+  const gauntlet=finish('gauntlet')
+
   // One articulated leg gets copied onto the other hip by the dresser.
   panel(dark,0,-.419,0,.19,.752,.221,.033)
   panel(plate,0,-.211,0,.203,.266,.251,.032,.009)
@@ -849,7 +919,7 @@ function buildVanguard(panel,finish) {
   panel(rim,0,-.57,.146,.044,.165,.018,.005)
   panel(dark,0,-.76,.034,.203,.13,.324,.025)
   panel(plate,0,-.749,.15,.199,.083,.128,.022,.009)
-  return {upper,leg:finish('leg')}
+  return {upper,leg:finish('leg'),arm,gauntlet}
 }
 
 // 10. Updating the loadout screen
@@ -1004,8 +1074,15 @@ function paintVanguard(ctx) {
     p(rim,21,24,5,1)
     p(rim,26,25,5,1)
     p(light,27,28,3,1)
-    p(plate,13,34,6,7)
-    p(rim,14,34,2,5)
+    // Arm plates and cuffs stop at the top edge of the gun.
+    p(dark,12,32,8,12)
+    p(plate,12,32,8,5)
+    p(rim,13,32,6,1)
+    p(shade,13,33,2,4)
+    p(plate,13,39,7,5)
+    p(rim,13,39,7,1)
+    p(shade,14,41,6,2)
+    p(light,15,41,3,1)
     // Thigh plates, boots and illuminated knees.
     p(dark,21,58,10,37)
     p(plate,21,58,10,10)
@@ -1018,6 +1095,12 @@ function paintVanguard(ctx) {
     p(rim,24,77,2,8)
     p(dark,20,88,11,6)
     p(plate,20,90,10,3)
+  }
+  // Each glove wraps over the weapon the game drew in the portrait.
+  for (const x of [19,36]) {
+    block(dark,x,46,4,4)
+    block(shade,x,46,4,2)
+    block(rim,x+1,46,2,1)
   }
   for (const x of [14,17]) block('#d1d3b3',x,20,1,5)
   ctx.restore()

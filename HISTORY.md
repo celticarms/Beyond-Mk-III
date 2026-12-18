@@ -23,5 +23,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.5.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.3) | [v0.5.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.3/local.deeprefit) | Add a note for first-time modders explaining the detailed code comments. Gameplay is unchanged. |
 | [Beyond Mk III 0.6.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.6.0) | [v0.6.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.6.0/local.deeprefit) | Add matching 3D battlefield models for Bastion and Citadel with articulated leg guards. |
 | [Beyond Mk III 0.7.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.0) | [v0.7.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.0/local.deeprefit) | Added the plasma rifle, railgun, minigun, heavy sniper rifle and Vanguard powered armor. |
+| [Beyond Mk III 0.7.1](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.1) | [v0.7.1](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.1/local.deeprefit) | Added upper arm plates, forearm guards and gloves to Vanguard. Arm armor follows the weapon grip. |
 
-[SHA-256 checksums for all 15 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 16 ZIPs](SHA256SUMS.txt)

@@ -1,7 +1,7 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.5.0",
-  "description": "Adds Mk IV and V firearm refits and Bastion, Citadel and Nightfall suits to Dropnaut loadouts. Nightfall costs 200 supply and grants 175 base HP, 40% extra damage reduction (60% for blasts), 75% less bleed buildup, 50% less suppression buildup, night vision and 55 m thermal spotting. Requires the Armoury and Fabrication Workshop.",
+  "version": "0.5.1",
+  "description": "Adds Mk IV and V firearm refits and Bastion, Citadel and Nightfall suits to Dropnaut loadouts. Nightfall costs 200 supply and grants 175 base HP, 40% extra damage reduction (60% for blasts), 75% less bleed buildup, 50% less suppression buildup, night vision and 55 m thermal spotting. Enemies spotted by Nightfall glow orange with a soft blue edge. Requires the Armoury and Fabrication Workshop.",
   "script": "main.js"
 }

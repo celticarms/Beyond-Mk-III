@@ -11,7 +11,7 @@
         "tracer": 4653031,
         "eff": 27,
         "range": 40,
-        "dmg": 57,
+        "dmg": 70,
         "matDmg": 21,
         "ap": 4,
         "acc": 0.73,
@@ -46,7 +46,7 @@
         "tracer": 10345215,
         "eff": 42,
         "range": 58,
-        "dmg": 210,
+        "dmg": 250,
         "matDmg": 115,
         "ap": 10,
         "acc": 0.82,
@@ -80,7 +80,7 @@
         "tracer": 16755285,
         "eff": 24,
         "range": 42,
-        "dmg": 36,
+        "dmg": 45,
         "matDmg": 12,
         "ap": 3,
         "acc": 0.43,
@@ -113,7 +113,7 @@
         "tracer": 16767890,
         "eff": 54,
         "range": 68,
-        "dmg": 170,
+        "dmg": 200,
         "matDmg": 78,
         "ap": 7,
         "acc": 0.92,
@@ -147,7 +147,7 @@
     "table": "GUNS",
     "add": {
       "local.deeprefit:plasmaRifle": {
-        "cost": 96,
+        "cost": 200,
         "roles": [
           "leader",
           "rifleman",
@@ -159,7 +159,7 @@
         "tech": "energyWeapons"
       },
       "local.deeprefit:railgun": {
-        "cost": 145,
+        "cost": 350,
         "roles": [
           "gunner",
           "engineer",
@@ -169,13 +169,13 @@
         "tech": "energyWeapons"
       },
       "local.deeprefit:minigun": {
-        "cost": 130,
+        "cost": 300,
         "roles": [
           "gunner"
         ]
       },
       "local.deeprefit:heavySniper": {
-        "cost": 115,
+        "cost": 250,
         "roles": [
           "recon"
         ]

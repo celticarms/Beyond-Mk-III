@@ -126,6 +126,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4},
              {head:9, torso:10, arm:7, leg:8})
+  if (typeof document !== 'undefined') watchLoadout(zones[6])
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
 }
 
@@ -134,7 +135,8 @@ function nightfall(T) {
   const worn = new WeakMap()
   let model
   function build() {
-    const root = new T.J(), cube = new T.B(1,1,1)
+    const upper = new T.J(), leg = new T.J(), cube = new T.B(1,1,1)
+    let root = upper
     const steel = color => new T.K({color,metalness:.25,roughness:.58})
     const shell = steel(0x323f49), edge = steel(0x586977), seal = steel(0x141c25)
     const glass = new T.w({color:0x269ed8}), shine = new T.w({color:0xa0edff})
@@ -166,17 +168,138 @@ function nightfall(T) {
     }
     panel(stripe,-.281,.481,0,.041,.176,.252,.24)
     panel(shine,.113,.418,.213,.073,.014,.008,.14)
-    return root
+    panel(seal,0,.069,0,.438,.143,.311)
+    panel(edge,0,.091,.163,.124,.078,.032)
+    // Each leg pivots at the hip, .82 above the ground.
+    root = leg
+    panel(seal,0,-.391,0,.183,.764,.195)
+    panel(shell,0,-.186,0,.196,.304,.227)
+    panel(edge,0,-.188,.115,.148,.236,.029)
+    panel(shell,0,-.198,.134,.121,.208,.014)
+    panel(edge,0,-.397,.046,.196,.141,.19)
+    panel(shell,0,-.397,.143,.151,.101,.041)
+    panel(stripe,0,-.372,.165,.074,.015,.009)
+    panel(shell,0,-.596,0,.183,.245,.211)
+    panel(edge,0,-.578,.11,.139,.196,.035)
+    panel(seal,0,-.758,.043,.195,.128,.282)
+    panel(shell,0,-.748,.137,.192,.083,.122)
+    return {upper,leg}
   }
   return u => {
     const upper = u.armour === 6 && u.body?.upper
     const old = worn.get(u)
-    if (old && old.parent === upper) return
-    if (old) { old.removeFromParent(); worn.delete(u) }
+    if (old && upper && old.upper.parent === upper &&
+        old.left?.parent === u.body.legL && old.right?.parent === u.body.legR) return
+    if (old) {
+      for (const piece of Object.values(old)) piece?.removeFromParent()
+      worn.delete(u)
+    }
     if (!upper || !T) return
-    const suit = (model ??= build()).clone()
+    const suit = (model ??= build()).upper.clone()
     suit.rotation.x = u.body.hunch || 0
     upper.add(suit)
-    worn.set(u,suit)
+    function greave(parent) {
+      if (!parent) return
+      const piece = model.leg.clone()
+      parent.add(piece)
+      return piece
+    }
+    worn.set(u,{upper:suit,left:greave(u.body.legL),right:greave(u.body.legR)})
   }
+}
+
+// The vanilla doll and its four numeric labels clamp armour to index 3.
+// Paint after the game draws its weapon, leaving that strip intact.
+function watchLoadout(stats) {
+  const selector = 'canvas[data-lo-doll][data-drawn]'
+  function paint(c) {
+    if (c.dataset.loDoll.split(':')[2] !== '6' || c.width !== 64 || c.height !== 100) return
+    const well = c.closest('.lo-well')
+    for (const [zone,value] of Object.entries(stats)) {
+      const key = zone === 'arm' || zone === 'leg' ? zone+'s' : zone
+      const label = well?.querySelector('.lo-zone--'+key+' b')
+      if (label && label.textContent !== String(value)) label.textContent = String(value)
+    }
+    paintNightfall(c.getContext('2d'))
+  }
+  const observer = new MutationObserver(records => {
+    const dolls = new Set()
+    for (const r of records) {
+      if (r.type === 'attributes' && r.target.matches(selector)) dolls.add(r.target)
+      for (const node of r.addedNodes) {
+        if (node.nodeType !== 1) continue
+        if (node.matches(selector)) dolls.add(node)
+        else if (node.childElementCount) node.querySelectorAll(selector).forEach(c=>dolls.add(c))
+      }
+    }
+    dolls.forEach(paint)
+  })
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,
+    attributeFilter:['data-drawn','data-lo-doll']})
+  document.querySelectorAll(selector).forEach(paint)
+}
+
+export function paintNightfall(ctx) {
+  const ink='#111a23', dark='#24313d', shell='#394c5c', rim='#62798a', light='#92a9b6'
+  const amber='#f2a43c', ice='#a4f4ff'
+  function box(color,x,y,w,h) {
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,w,h)
+  }
+  ctx.save()
+  ctx.resetTransform()
+  box(ink,23,6,18,15)
+  box(shell,24,4,16,6)
+  box(rim,25,3,14,3)
+  box(light,26,3,9,1)
+  box(dark,29,4,6,3)
+  box(rim,23,8,18,1)
+  box('#1466a0',25,10,14,4)
+  box('#27b8e6',26,10,12,3)
+  box(ice,26,10,7,1)
+  box('#2084b2',28,13,8,2)
+  box(shell,28,16,8,5)
+  box(ink,30,18,4,2)
+  box(dark,19,21,26,19)
+  box(ink,23,22,18,4)
+  box(rim,25,22,14,1)
+  box(shell,24,36,16,4)
+  box(ink,22,53,20,5)
+  box(rim,29,54,6,2)
+  for (const mirror of [false,true]) {
+    const p=(color,x,y,w,h)=>box(color,mirror?64-x-w:x,y,w,h)
+    p(rim,22,10,2,6)
+    p(shell,24,15,4,4)
+    p(rim,26,15,2,2)
+    p(shell,21,25,10,11)
+    p(rim,22,25,8,2)
+    p(rim,29,27,2,6)
+    p(ink,12,23,9,17)
+    p(shell,11,23,10,9)
+    p(rim,12,22,8,2)
+    p(dark,12,30,8,2)
+    p(shell,13,33,7,8)
+    p(rim,14,34,2,6)
+    p(dark,15,44,5,3)
+    p(ink,19,46,4,4)
+    p(shell,19,46,4,2)
+    p(ink,21,57,10,38)
+    p(shell,21,58,10,10)
+    p(rim,22,58,7,2)
+    p(rim,22,60,2,7)
+    p(dark,29,61,2,7)
+    p(rim,21,69,10,6)
+    p(dark,22,70,8,4)
+    p(amber,24,71,4,1)
+    p(shell,22,76,9,11)
+    p(rim,23,76,6,9)
+    p(light,23,76,2,7)
+    p(dark,22,88,9,5)
+    p(shell,20,90,10,4)
+    p(rim,21,90,8,1)
+    p(ink,20,94,11,1)
+  }
+  box(amber,14,24,2,6)
+  box(ice,35,29,5,1)
+  ctx.restore()
 }

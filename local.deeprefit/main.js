@@ -1,6 +1,12 @@
 // Beyond Mk III
 // If you're reading this, feel free to learn from it.
 //
+// Why are the comments so long?
+//
+// I wrote this mod so you can learn from it, even if it's your first one.
+// The extra detail explains why each part works and what to expect when
+// you change it.
+//
 // Sections 1 through 6 cover how the upgrades work in a mission.
 // Section 7 lists the prices, weapon bonuses and armor ratings.
 // Sections 8 through 11 draw the thermal glow, suit and loadout portrait.

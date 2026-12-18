@@ -13,7 +13,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       suits.length !== 4 || suits[3].cost !== 32 || zones.length !== 4 ||
       zones[3].torso !== 5 || typeof combine !== 'function' || !guns?.rifle ||
       [marks,suits,zones].some(a => !Object.isExtensible(a))) {
-    throw Error('Deep Refit needs the original Dropnauts 0.1.0 equipment tables')
+    throw Error('Beyond Mk III needs the original Dropnauts 0.1.0 equipment tables')
   }
   const needs = 'armory+workshop'
   const variants = new WeakMap()
@@ -78,5 +78,5 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
              {name:'Citadel', cost:80, hp:100, needs})
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4})
-  api.log('Deep Refit loaded: Mk IV, Mk V, Bastion and Citadel')
+  api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion and Citadel')
 }

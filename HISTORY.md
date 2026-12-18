@@ -4,7 +4,7 @@ The builds are listed from oldest to newest. Select a version for the release no
 
 Deep Refit and the renamed Beyond Mk III both started at 0.1.0. The two have separate tags. The three versions labeled as comments, section guide or learning edition change only the explanations in the code.
 
-Ten downloads are original ZIPs. The 0.5.0 comments ZIP was rebuilt from the saved source text and original 0.5.0 artwork. The Git commits record when the history was assembled.
+Eleven downloads are original ZIPs. The 0.5.0 comments ZIP was rebuilt from the saved source text and original 0.5.0 artwork. The first 11 versions were imported from local archives.
 
 | Release | Source | What changed |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Ten downloads are original ZIPs. The 0.5.0 comments ZIP was rebuilt from the sav
 | [Beyond Mk III 0.5.0 (comments)](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.0-comments) | [v0.5.0-comments](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.0-comments/local.deeprefit) | Rewrite the code comments in plain English. Gameplay is unchanged. |
 | [Beyond Mk III 0.5.1](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.1) | [v0.5.1](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.1/local.deeprefit) | Give thermally detected enemies a subtle orange glow with a blue edge. |
 | [Beyond Mk III 0.5.1 (section guide)](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.1-comments) | [v0.5.1-comments](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.1-comments/local.deeprefit) | Explain each block of the mod in 11 numbered sections. Gameplay is unchanged. |
-| [Beyond Mk III 0.5.1 (learning edition)](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.1-learning) | [v0.5.1-learning](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.1-learning/local.deeprefit) | Invite readers to learn from the code. This is the latest annotated source with the same gameplay as 0.5.1. |
+| [Beyond Mk III 0.5.1 (learning edition)](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.1-learning) | [v0.5.1-learning](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.1-learning/local.deeprefit) | Invite readers to learn from the code. Gameplay is unchanged from 0.5.1. |
+| [Beyond Mk III 0.5.2](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.5.2) | [v0.5.2](https://github.com/celticarms/Beyond-Mk-III/tree/v0.5.2/local.deeprefit) | Fix startup on the updated game, add distinct loadout portraits and keep armor ratings correct after Apply. |
 
-[SHA-256 checksums for all 11 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 12 ZIPs](SHA256SUMS.txt)

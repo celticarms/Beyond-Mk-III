@@ -103,11 +103,12 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // full meter unless selected so a whole squad won't clutter the map.
   function hud(ctx,game) {
     if (!game?.pr?.worldToScreen || !ctx) return
-    // The normal night message gives the squad's sight percentage. Show
-    // the suit's separate reading just underneath it when Vanguard is out.
-    if (radars.has(game) && game.atmos?.dark > 0 && typeof label === 'function' &&
-        typeof hudTop === 'function') {
-      const text = 'VANGUARD · NIGHT VISION 100% · RADAR '+vanguard.radar+' m'
+    // Each connected suit, mast, vehicle or drone counts once. Keep the
+    // link status visible during daylight as well as at night.
+    const link = radars.get(game)
+    if (link && typeof label === 'function' && typeof hudTop === 'function') {
+      const night = game.atmos?.dark > 0 ? ' · NIGHT VISION 100%' : ''
+      const text = 'VANGUARD · RADAR '+vanguard.radar+' m · '+link.sources.length+' ONLINE'+night
       label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',
         {size:10,weight:700})
     }
@@ -283,36 +284,94 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // The vehicle itself can still show up as one contact.
   function threat(t) {
     return t?.side === 'hostile' && t.pos && !t.dead && !t.downed && t.alive !== false &&
+      !t.removed && !t.pooled && !t.consumed && !t.wrecked &&
       !t.civilian && !t.neutral && !t.calm && !t.structure && !t.extracted &&
       !t.boarded && !t.indoors && !t.mounted && !t.away && !t.transit
   }
 
-  // Take a snapshot every two mission seconds. A wall can hide a heat
-  // signature, but radar can still report a position on the minimap.
-  // Store only the last reading. Moving targets can leave that spot
-  // before the next sweep, and a radar return never grants a firing lock.
+  // One deployed Vanguard brings the link online for the whole team.
+  // Each sensor scans around its own location, including when the team
+  // splits up. An empty vehicle or a wreck can't relay contacts.
+  function mobile(u) {
+    return u?.side === 'friendly' && u.pos && u.alive !== false && !u.dead &&
+      !u.wrecked && !u.removed && !u.extracted && !u.away && !u.transit &&
+      !u.liftOut && !u.civilian && !u.civTraffic && !u.routeId && !u.isCraft &&
+      !u.neutral && u.online !== false && !(u.hp <= 0)
+  }
+
+  function sensors(game) {
+    const sources = (game.squad || []).filter(u=>u?.armour === 7 && active(u))
+    if (!sources.length) return sources
+    for (const vehicle of game.vehicles || []) {
+      if (mobile(vehicle) && (vehicle.crewed || vehicle.crew?.length)) sources.push(vehicle)
+    }
+    for (const drone of game.drones || []) {
+      if (mobile(drone)) sources.push(drone)
+    }
+    // A tethered sentry drone lives in the base's building list. The
+    // game uses a different list for free-flying drones, checked above.
+    const base = game.fob
+    if (base && base.powered !== false) {
+      for (const mast of base.structures || []) {
+        if (mast.kind !== 'radar' && mast.kind !== 'droneMast') continue
+        if (!mast.built || mast.wrecked || mast.removed || mast.moving || mast.online === false ||
+            mast.alive === false || mast.hp <= 0 || (mast.side && mast.side !== 'friendly') ||
+            base.isOn?.(mast) === false) continue
+        sources.push(mast)
+      }
+    }
+    return sources
+  }
+
+  // Share the actual enemy with the game's visibility and targeting
+  // systems. This is the same timer the sentry drone uses. It never
+  // orders anyone to shoot, extends weapon range or bypasses cover.
+  // Renew it briefly so a lost link fades quickly. Preserve any longer
+  // reveal from thermal vision, gunfire or another mod.
+  function share(link,now) {
+    // Leave a little overlap at the next sweep. Combat can run earlier
+    // in a frame than the sensors, even when both share the same clock.
+    const until = now+.45
+    for (const target of link.contacts) {
+      if (!threat(target)) link.contacts.delete(target)
+      else target.revealedUntil = Math.max(target.revealedUntil || 0,until)
+    }
+    link.checked = now
+  }
+
+  // Sweep every two seconds. Between sweeps, check the equipment five
+  // times per second. A change in crew, power or deployment triggers a
+  // fresh scan so a missing sensor won't keep supplying new sightings.
   function sweep(game) {
     const now = game?.time
     if (!Number.isFinite(now) || !game.enemies) return radars.delete(game)
-    const sources = (game.squad || []).filter(u=>u?.armour === 7 && active(u))
-    if (!sources.length) return radars.delete(game)
     const last = radars.get(game)
-    if (last && last.site === game.site && now >= last.time && now-last.time < vanguard.sweep &&
-        last.sources.length === sources.length && last.sources.every((s,i)=>s.owner === sources[i])) return
-    const origins = sources.map(owner=>({owner,x:owner.pos.x,z:owner.pos.z}))
-    const contacts = new Map()
+    if (!game.squad?.some(u=>u?.armour === 7 && active(u))) return radars.delete(game)
+    const current = last && last.site === game.site && now >= last.checked &&
+      now-last.time < vanguard.sweep
+    if (current && now-last.checked < .2) return
+    const sources = sensors(game)
+    if (current && last.sources.length === sources.length &&
+        last.sources.every((s,i)=>s.owner === sources[i])) return share(last,now)
+    const origins = sources.map(owner=>{
+      const {x,z} = owner.pos || owner
+      return {owner,x,z}
+    })
+    const contacts = new Set()
     for (const target of game.enemies) {
       if (!threat(target)) continue
       const {x,z} = target.pos
       if (origins.some(p=>(p.x-x)**2+(p.z-z)**2 <= vanguard.radar**2)) {
-        contacts.set(target,{x,z})
+        contacts.add(target)
       }
     }
-    radars.set(game,{site:game.site,time:now,sources:origins,contacts})
+    const link = {site:game.site,time:now,sources:origins,contacts}
+    radars.set(game,link)
+    share(link,now)
   }
 
   // Use the game's map coordinates so the sweep follows map zoom. The
-  // thin blue ring shows the scan area. Amber pips are last-known contacts.
+  // blue rings show each scan area. Overlapping scans share one live dot.
   // The game's own markers take over once a target is visible on the map.
   function minimap(ctx,project,game) {
     const scan = radars.get(game)
@@ -333,10 +392,10 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     ctx.globalAlpha = 1-.38*age
     ctx.fillStyle = '#ffb652'
     ctx.strokeStyle = '#341e13'
-    for (const [target,point] of scan.contacts) {
+    for (const target of scan.contacts) {
       if (!threat(target) || (game.fog?.seen?.(target.pos.x,target.pos.z) &&
           (!target.stealth || target.mesh?.visible))) continue
-      const [x,z] = project(point.x,point.z)
+      const [x,z] = project(target.pos.x,target.pos.z)
       ctx.beginPath()
       ctx.arc(x,z,2.1,0,Math.PI*2)
       ctx.fill()
@@ -1049,7 +1108,8 @@ function watchLoadout(combine,plates) {
           extra.dataset.vanguard = ''
           extra.title = 'Recharges '+vanguard.rate+' points per second after '+vanguard.delay+
             ' seconds without a hit. Full night vision, '+vanguard.thermal+' m thermal and '+
-            vanguard.radar+' m radar. Amber dots on the minimap refresh every '+vanguard.sweep+' seconds.'
+            vanguard.radar+' m linked radar. Suits, powered masts, crewed vehicles and drones share targets '+
+            'with the whole squad every '+vanguard.sweep+' seconds.'
           extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+vanguard.capacity+'</b>'
           row.append(extra)
         }

@@ -1,6 +1,6 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.2](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.2/Beyond-Mk-III-0.7.2.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.7.3](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.3/Beyond-Mk-III-0.7.3.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 ## Armor
 
@@ -13,7 +13,7 @@ Dropnauts mod · [Download 0.7.2](https://github.com/celticarms/Beyond-Mk-III/re
 
 **Vanguard** increases movement speed by 40%. Its 300-point shield recharges at 60 points per second after 5 seconds without a hit.
 
-Vanguard scans every 2 seconds. Amber dots mark last known positions on the minimap.
+Deploy one Vanguard to link all Vanguard suits, powered radar and sentry drone masts, crewed friendly vehicles and drones. Each sensor scans 150 m every 2 seconds. Allies can fire on shared contacts within weapon range if they have a clear shot.
 
 Thermals require line of sight. Detected enemies glow orange with a blue edge.
 
@@ -39,7 +39,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.2.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.7.3.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 

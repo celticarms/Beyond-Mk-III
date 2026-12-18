@@ -599,7 +599,13 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   const read=path=>JSON.parse(fs.readFileSync(new URL('./local.deeprefit/'+path,import.meta.url)))
   const tables=Object.fromEntries(read('data/weapons.json').map(t=>[t.table,t.add]))
   const registry=read('registry.json')
-  for(const [name,mag] of Object.entries({plasmaRifle:30,railgun:4,minigun:180,heavySniper:6})){
+  const weapons = {
+    plasmaRifle: {mag:30, cost:200, damage:[70,77,84,91,98]},
+    railgun: {mag:4, cost:350, damage:[250,275,300,325,350]},
+    minigun: {mag:180, cost:300, damage:[45,49.5,54,58.5,63]},
+    heavySniper: {mag:6, cost:250, damage:[200,220,240,260,280]}
+  }
+  for(const [name,{mag,cost,damage}] of Object.entries(weapons)){
     const key='local.deeprefit:'+name
     const gun=core.eT[key]=tables.WDEF[key]
     const recipe=read('props/'+name+'.json')
@@ -608,13 +614,21 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
     assert.equal(recipe.hand.muzzle.length,3)
     assert(recipe.hand.grip[0]<recipe.hand.fore[0] && recipe.hand.fore[0]<recipe.hand.muzzle[0])
     assert(recipe.parts.every(p=>recipe.tiles[p.tile]))
-    assert(tables.GUNS[key].roles.length && tables.GUNS[key].cost>0 && tables.WINFO[key].model)
+    assert(tables.GUNS[key].roles.length && tables.WINFO[key].model)
+    assert.equal(tables.GUNS[key].cost,cost,name+' supply price')
+    assert.equal(gun.dmg,damage[0],name+' base damage')
     assert.equal(gun.mag,mag)
     assert(gun.modes.includes(gun.mode) && gun.mags>0 && gun.reload>0)
-    const holder={side:'friendly',weaponKey:key,w:gun,gunMk:4,armour:2}
-    hooks.update({squad:[holder]})
-    assert(Math.abs(holder.w.dmg*core.mY(holder).dmg - gun.dmg*1.4)<1e-8)
-    assert.equal(holder.w.mag,mag)
+    const holder={side:'friendly',weaponKey:key,w:gun,armour:2}
+    // Check each mark, then go back to Mk I to catch a bonus that sticks.
+    for(const mk of [0,1,2,3,4,0]){
+      holder.gunMk=mk
+      hooks.update({squad:[holder]})
+      const hit=holder.w.dmg*core.mY(holder).dmg
+      assert(Math.abs(hit-damage[mk])<1e-8,name+' damage at mark '+(mk+1))
+      assert.equal(holder.w.mag,mag)
+    }
+    assert.equal(holder.w,gun)
   }
 }
-console.log('Passed all four weapon definitions, models, magazines and Mk V refits')
+console.log('Passed all four weapon prices, models, magazines and Mk I through V damage checks')

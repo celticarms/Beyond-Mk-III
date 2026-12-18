@@ -1,6 +1,6 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.4](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.4/Beyond-Mk-III-0.7.4.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.7.5](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.5/Beyond-Mk-III-0.7.5.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 ## Armor
 
@@ -21,12 +21,12 @@ Thermals require line of sight. Detected enemies glow orange with a blue edge.
 
 ## Primary weapons
 
-| Weapon | Supply | Magazine | Roles |
-| --- | ---: | ---: | --- |
-| PR-8 Corona plasma rifle | 96 | 30 | All six roles |
-| RG-12 Lancer railgun | 145 | 4 | Gunner, engineer, recon, rifleman |
-| MG-6 Tempest minigun | 130 | 180 | Gunner |
-| HS-14 Longwatch heavy sniper rifle | 115 | 6 | Recon |
+| Weapon | Supply | Base damage | Mk V damage | Magazine | Roles |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| PR-8 Corona plasma rifle | 200 | 70 | 98 | 30 | All six roles |
+| RG-12 Lancer railgun | 350 | 250 | 350 | 4 | Gunner, engineer, recon, rifleman |
+| MG-6 Tempest minigun | 300 | 45 | 63 | 180 | Gunner |
+| HS-14 Longwatch heavy sniper rifle | 250 | 200 | 280 | 6 | Recon |
 
 The plasma rifle and railgun require Energy Weapons research.
 
@@ -41,7 +41,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.4.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.7.5.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 

@@ -1,0 +1,241 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import {install} from './local.deeprefit/main.js'
+if (!process.argv[2]) throw Error('Pass the path to your Dropnauts resources/app.asar file. See README.md for an example.')
+const b=fs.readFileSync(process.argv[2])
+const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
+const entries=h.files.dist.files.assets.files
+function source(prefix){
+  const k=Object.keys(entries).find(k=>k.startsWith(prefix)&&k.endsWith('.js'))
+  const v=entries[k], i=8+b.readUInt32LE(4)+Number(v.offset)
+  return b.toString('utf8',i,i+v.size)
+}
+const s=source('boot-')
+for(const binding of ['on as eT','l5e as eq','j_ as er','WE as f9','JCo as f2','Kd as et']) assert(s.includes(binding))
+const view=source('loadout-view-')
+assert(view.includes('E.map(')&&view.includes('Q.map('))
+const get=r=>assertMatch(s.match(r))
+function assertMatch(m){assert(m);return m[1]}
+const ctx=vm.createContext({})
+const core=vm.runInContext(`
+const l5e=${get(/l5e=(\[.*?\]),mY=/)},WE=${get(/const WE=(\[.*?\]),Z6n=/)},
+j_=${get(/const j_=(\[.*?\]),T_=/)},Kd=${get(/,Kd=(\[.*?\]);Kd.map/)},
+rifle=${get(/q6n=\{rifle:(\{.*?\}),smg:/)},btn=new Map,Yg={},Vge=(x,a,b)=>Math.max(a,Math.min(x,b)),
+mY=${get(/,mY=(e=>l5e\[.*?\]),V6n=/)}
+${get(/(function JCo\(.*?\})const eUo/)}
+${get(/(function SHe\(.*?\})const \$N/)}
+;({eq:l5e,er:j_,f9:WE,f2:JCo,et:Kd,eT:{rifle},mY,SHe})
+`,ctx,{timeout:1000})
+const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
+assert(s.includes('IFt as IS,') && s.includes('CFt as IV,'))
+core.IV=Number(get(/CFt=(\d+),/))
+core.IS=vm.runInNewContext(get(/(function IFt\(.*?\})const wVa/ )+';IFt',
+  {Lie:false,LFt:.2,Mge:.6,Kp:()=>1,XRe:.1})
+core.oK={}
+let hooks
+const api={registerSystem(h){hooks=h},log:console.log}
+install(api,core,T)
+assert.throws(()=>install(api,core,T))
+const rifle=core.eT.rifle
+const u={side:'friendly',weaponKey:'rifle',w:rifle,gunMk:3,armour:4}
+const enemy={...u,side:'hostile'}
+const game={squad:[u,enemy]}
+for(const [mk,armour,damage,recoil,torso] of [[3,4,1.3,.6,6],[4,5,1.4,.5,7],[2,3,1.2,.7,5]]){
+  Object.assign(u,{gunMk:mk,armour})
+  hooks.siteLoaded(game)
+  for(let i=0;i<50;i++)hooks.update(game)
+  const m=core.mY(u)
+  assert(Math.abs(u.w.dmg*m.dmg-rifle.dmg*damage)<1e-8)
+  assert(Math.abs(u.w.recoil*m.recoil-rifle.recoil*recoil)<1e-8)
+  assert.equal(core.SHe(u).torso,torso)
+  assert.equal(enemy.w,rifle)
+  assert.equal(enemy.zones,undefined)
+}
+assert.equal(u.w,rifle)
+Object.assign(u,{plateKit:3,armour:5,gunMk:4,sidearm:true,w:{dmg:5}})
+hooks.update(game)
+assert.equal(u.w.dmg,5)
+assert.equal(core.SHe(u).leg,4)
+console.log('Passed damage, recoil, zone protection, plates, downgrade, sidearm and enemy isolation')
+assert(!Object.keys(u).includes('zones'))
+const restored={...u,w:rifle,sidearm:false}
+hooks.siteLoaded({squad:[restored]})
+assert.equal(core.SHe(restored).torso,7)
+restored.armour=1
+hooks.update({squad:[restored]})
+assert.equal(restored.zones,undefined)
+const combat=source('combat-system-')
+const purchase=vm.runInNewContext(getFromCombat()+';H',{
+  h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,C:()=>null,I:null,i:key=>key
+})
+function getFromCombat(){
+  return assertMatch(combat.match(/(function P\(e,t,s\).*?function H\(e,t,s\).*?\})He\("combat.refit"/))
+}
+const campaign={ship:{supply:150,hub:{ready:false}}}
+const recruit={gunMk:2}
+assert(purchase(campaign,recruit,2))
+campaign.ship.hub.ready=true
+assert.equal(purchase(campaign,recruit,2),null)
+assert.equal(campaign.ship.supply,90)
+assert.equal(purchase(campaign,recruit,3),null)
+assert.equal(campaign.ship.supply,0)
+assert.equal(recruit.gunMk,4)
+assert(purchase(campaign,recruit,4))
+console.log('Passed simulated reload and native refit purchase checks with mocked hub and prices')
+
+const upper=new T.J()
+const jumper={...restored,armour:6,plateKit:0,body:{upper}}
+const team={squad:[jumper]}
+hooks.siteLoaded(team)
+hooks.update(team)
+assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','Nightfall'])
+assert.deepEqual({...core.SHe(jumper)},{head:9,torso:10,arm:7,leg:8})
+assert.equal(upper.children.length,1)
+assert.equal(upper.children[0].children[0].geometry.type,'BoxGeometry')
+jumper.body={upper:new T.J()}
+hooks.update(team)
+assert.equal(upper.children.length,0)
+assert.equal(jumper.body.upper.children.length,1)
+jumper.armour=3
+hooks.update(team)
+assert.equal(jumper.body.upper.children.length,0)
+assert.equal(jumper.zones,undefined)
+console.log('Passed Nightfall stats, mesh creation, body replacement and removal')
+
+assert.equal(core.er[6].cost,200)
+assert.equal(jumper.nvg,undefined)
+Object.assign(jumper,{armour:6,pos:{x:0,z:0},nvg:false})
+const targets=[55,56,-20,15,12].map(x=>({pos:{x,z:0},side:'hostile'}))
+targets[3].dead=true
+targets[4].structure=true
+Object.assign(team,{time:10,enemies:targets,nav:{los:(x,z,tx)=>tx>0},atmos:{dark:1}})
+hooks.update(team)
+assert.equal(jumper.nvg,true)
+assert(!Object.keys(jumper).includes('nvg'))
+assert.deepEqual(hooks.sight(team),[[0,0,44*.8,true,'nvg']])
+assert.deepEqual(targets.map(t=>t.revealedUntil),[10.5,undefined,undefined,undefined,undefined])
+jumper.boarded=true
+team.time=11
+hooks.update(team)
+assert.deepEqual(hooks.sight(team),[])
+assert.equal(targets[0].revealedUntil,10.5)
+jumper.boarded=false
+jumper.armour=5
+team.time=12
+hooks.update(team)
+assert.equal(jumper.nvg,false)
+assert.deepEqual(hooks.sight(team),[])
+assert.equal(targets[0].revealedUntil,10.5)
+console.log('Passed price, night sight, thermal range, obstructions, boarding and unequip')
+
+// Two wearers spotting the same enemy should still produce just one glow.
+{
+  const scout=()=>({side:'friendly',armour:6,pos:{x:0,z:0}})
+  const unit=(x,extra={})=>({side:'hostile',pos:{x,z:0},mesh:new T.J(),...extra})
+  const atLimit=unit(55,{revealedUntil:30}), nearby=unit(8)
+  const others=[unit(56),unit(-10,{revealedUntil:30}),unit(6,{side:'friendly'}),
+    unit(7,{civilian:true}),unit(9,{neutral:true}),unit(10,{indoors:true}),
+    unit(11,{calm:true}),unit(12,{mounted:true}),unit(13,{structure:true})]
+  const mission={squad:[scout(),scout()],time:0,nav:{los:(x,z,tx)=>tx>0},
+    enemies:[atLimit,nearby,...others]}
+  const glow=t=>t.mesh.getObjectByName('Nightfall thermal')
+  hooks.update(mission)
+  const first=glow(atLimit)
+  assert(first && glow(nearby))
+  assert(others.every(t=>!glow(t)))
+  assert.equal(atLimit.mesh.children.length,1)
+  assert.equal(first.material,glow(nearby).material)
+  assert.equal(first.material.depthTest,true)
+  assert.equal(first.material.depthWrite,false)
+  const hits=[]
+  first.raycast(null,hits)
+  assert.equal(hits.length,0)
+  mission.time=.25
+  hooks.update(mission)
+  assert.equal(glow(atLimit),first)
+  assert.equal(atLimit.mesh.children.length,1)
+  // A longer reveal from another source must not extend the heat signature.
+  mission.nav.los=()=>false
+  nearby.dead=true
+  mission.time=.26
+  hooks.update(mission)
+  assert(!glow(nearby))
+  mission.time=.65
+  hooks.update(mission)
+  first.onBeforeRender()
+  assert(Math.abs(first.material.uniforms.strength.value-.5)<1e-6)
+  mission.time=.75
+  hooks.update(mission)
+  assert(!glow(atLimit))
+  assert.equal(atLimit.revealedUntil,30)
+  mission.nav.los=()=>true
+  for(const reset of [hooks.siteLoaded,hooks.liveRestore,hooks.aboard]){
+    mission.time+=.25
+    hooks.update(mission)
+    assert(glow(atLimit))
+    reset(mission)
+    assert(!glow(atLimit))
+  }
+}
+console.log('Passed thermal glow filtering, shared spotting, fading, cleanup and targeting checks')
+
+const legs={upper:new T.J(),legL:new T.J(),legR:new T.J()}
+jumper.body=legs
+jumper.armour=6
+hooks.update(team)
+hooks.update(team)
+for(const limb of Object.values(legs)) assert.equal(limb.children.length,1)
+assert.notEqual(legs.legL.children[0],legs.legR.children[0])
+assert.equal(legs.legL.children[0].children.length,11)
+jumper.armour=1
+hooks.update(team)
+for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
+const parts=source('loadout-parts-')
+assert(parts.includes('[o.weapon,o.mk,o.armour,'))
+const draw=vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
+const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
+const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
+  for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
+}}
+draw({getContext:()=>canvasCtx},{armour:6,weapon:'rifle',frag:2,smoke:2,sidearm:1},{role:'leader'})
+const {paintNightfall}=await import('./local.deeprefit/main.js')
+paintNightfall(canvasCtx)
+for(let y=58;y<95;y++)for(const x of [25,38])assert(!['#4d5848','#2e3830','#11181c'].includes(pixels[y][x]))
+console.log('Passed both leg attachments, removal and full preview coverage')
+
+
+assert(s.includes('Xn as oK,') && combat.includes('absorb:le'))
+assert.equal(core.er[6].hp,175)
+const vanilla=vm.runInContext(`
+const tc=class {}, X6n=e=>e.side==="friendly"&&!e.civilian,
+B6n=${get(/B6n=(\{head:4,.*?\}),W6n/)}
+Math.random=()=>.999
+${get(/(const uBs=.*?),yBs=/)};
+${get(/(const THe=3.5;function kBs.*?const e4n=\{body:.6\})/)}
+;kBs`,ctx)
+core.oK.absorb=vanilla
+const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
+const sim={squad:[wearer]}
+hooks.liveRestore(sim)
+hooks.update(sim)
+assert.equal(wearer.maxHp,185)
+assert.equal(wearer.hp,92.5)
+for(const [zone,mult] of [['torso',.6],['blast',.4],['head',.6],['bleed',1]]) {
+  const hit={zone,ap:3}
+  const before=vanilla(wearer,50,null,sim,{...hit})
+  assert.equal(core.oK.absorb(wearer,50,null,sim,hit),before*mult)
+}
+wearer.bleed+=2
+wearer.suppressed+=.8
+assert.equal(wearer.bleed,.5)
+assert.equal(wearer.suppressed,.4)
+wearer.bleed=wearer.suppressed=0
+assert.equal(wearer.bleed,0)
+assert.equal(wearer.suppressed,0)
+wearer.armour=2
+hooks.update(sim)
+wearer.bleed+=1
+assert.equal(wearer.bleed,1)
+assert.equal(core.oK.absorb(wearer,50,null,sim,{zone:'torso'}),vanilla(wearer,50,null,sim,{zone:'torso'}))
+console.log('Passed native damage, blast, bleed, suppression, HP and removal checks')

@@ -1,0 +1,13 @@
+# Keep game data, local settings and generated files out of the project.
+backups/
+saves/
+mods.json
+*.asar
+*.log
+*.zip
+nightfall-pixels.json
+node_modules/
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,7 +1,8 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.1.0",
-  "description": "Adds Mk IV and V firearm refits and Bastion and Citadel suits to Dropnaut loadouts. Requires the Armoury and Fabrication Workshop.",
+  "version": "0.2.0",
+  "description": "Adds Mk IV and V firearm refits and Bastion, Citadel and Nightfall suits to Dropnaut loadouts. Requires the Armoury and Fabrication Workshop.",
   "script": "main.js"
 }
+

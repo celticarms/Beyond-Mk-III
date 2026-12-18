@@ -15,10 +15,15 @@
 // The four new guns are in data/weapons.json. Look under props for the
 // pieces of each 3D weapon. The registry tells the game which model to use.
 
+// These are the names shown to the player. Numbers 6 and 7 stay the same
+// so saves made with the previous names still load the correct armor.
+const specterName = 'RX-4 Specter'
+const atlasName = 'AX-7 Atlas'
+
 // These numbers control the suit and the readout in the loadout screen.
 // The shield holds 300 points. It waits 5 seconds after a hit, then
 // restores 60 points per second. A pace of 1.4 means 40% faster.
-const vanguard = {capacity:300, delay:5, rate:60, speed:1.4,
+const atlas = {capacity:300, delay:5, rate:60, speed:1.4,
   thermal:100, radar:150, sweep:2}
 
 // 1. Loading the mod
@@ -32,7 +37,7 @@ export default async function setup(api) {
   const boot = find(/\/boot-[\w-]+\.js$/)
   const three = find(/\/three-[\w-]+\.js$/)
   // On builds that don't list the startup file, try the current release
-  // and then the earlier releases that supported Nightfall.
+  // and then the earlier releases that supported Specter.
   const core = boot ? await import(boot) : await import(asset('boot-BvNZvVKJ.js'))
     .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
@@ -43,8 +48,8 @@ export default async function setup(api) {
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
   eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop}, T) {
-  // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5
-  // Nightfall in 6 and Vanguard in 7. Stop if the lists no longer match what we
+  // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
+  // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
@@ -64,11 +69,13 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   const wearing = u => u?.side === 'friendly' && (u.armour === 6 || u.armour === 7) &&
     !u.isVehicle && !u.civilian
 
-  // Vanguard stores its remaining shield and recharge delay with the soldier.
+  // Atlas stores its remaining shield and recharge delay with the soldier.
   // Dropnauts saves these fields in a live mission. Reloading under fire
   // should leave you with exactly the protection you had when you saved.
+  // Keep the original save key so an older Vanguard suit carries its
+  // remaining charge and recharge delay over to the AX-7 Atlas.
   const power = 'mod:local.deeprefit:vanguard'
-  const {capacity,delay,rate,speed} = vanguard
+  const {capacity,delay,rate,speed} = atlas
   function suitPower(u) {
     if (!u[power]) u[power] = {charge:capacity, wait:0, baseSpeed:u.speed}
     return u[power]
@@ -108,7 +115,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     const link = radars.get(game)
     if (link && typeof label === 'function' && typeof hudTop === 'function') {
       const night = game.atmos?.dark > 0 ? ' · NIGHT VISION 100%' : ''
-      const text = 'VANGUARD · RADAR '+vanguard.radar+' m · '+link.sources.length+' ONLINE'+night
+      const text = atlasName.toUpperCase()+' · RADAR '+atlas.radar+' m · '+link.sources.length+' ONLINE'+night
       label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',
         {size:10,weight:700})
     }
@@ -148,7 +155,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       if (!wearing(u) || hit.zone === 'bleed' || !(damage > 0)) return damage
       const scale = hit.zone === 'blast' ? .4 : .6
       let through = damage * scale
-      // Vanguard spends one shield point per point that would have hit
+      // Atlas spends one shield point per point that would have hit
       // health. A hit for 40 against 25 shield still costs 15 HP.
       // Hits also interrupt charging when the shield is already empty.
       if (u.armour === 7) {
@@ -166,7 +173,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
 
   // Check the suit whenever the game updates a squad member. This also
-  // covers Dropnauts who were already wearing Nightfall in a saved mission.
+  // covers Dropnauts who were already wearing Specter in a saved mission.
   function reinforce(u) {
     const prior = protectedUnits.get(u)
     if (!wearing(u)) {
@@ -235,8 +242,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       !u.transit && !u.indoors && u.alive !== false
   }
 
-  // Vanguard cancels darkness. Storms and physical cover still matter
-  // just as they would at noon. Nightfall keeps its usual goggles.
+  // Atlas cancels darkness. Storms and physical cover still matter
+  // just as they would at noon. Specter keeps its usual goggles.
   const daylight = game => Math.max(0,1-(game.atmos?.stormCut || 0))
   function sight(game) {
     if (!game?.squad || (!game.atmos?.dark && visibility(game) > .985)) return null
@@ -289,7 +296,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       !t.boarded && !t.indoors && !t.mounted && !t.away && !t.transit
   }
 
-  // One deployed Vanguard brings the link online for the whole team.
+  // One deployed Atlas brings the link online for the whole team.
   // Each sensor scans around its own location, including when the team
   // splits up. An empty vehicle or a wreck can't relay contacts.
   function mobile(u) {
@@ -348,7 +355,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     const last = radars.get(game)
     if (!game.squad?.some(u=>u?.armour === 7 && active(u))) return radars.delete(game)
     const current = last && last.site === game.site && now >= last.checked &&
-      now-last.time < vanguard.sweep
+      now-last.time < atlas.sweep
     if (current && now-last.checked < .2) return
     const sources = sensors(game)
     if (current && last.sources.length === sources.length &&
@@ -361,7 +368,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     for (const target of game.enemies) {
       if (!threat(target)) continue
       const {x,z} = target.pos
-      if (origins.some(p=>(p.x-x)**2+(p.z-z)**2 <= vanguard.radar**2)) {
+      if (origins.some(p=>(p.x-x)**2+(p.z-z)**2 <= atlas.radar**2)) {
         contacts.add(target)
       }
     }
@@ -376,7 +383,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   function minimap(ctx,project,game) {
     const scan = radars.get(game)
     if (!scan || scan.site !== game.site) return
-    const age = (game.time-scan.time)/vanguard.sweep
+    const age = (game.time-scan.time)/atlas.sweep
     if (age < 0 || age >= 1) return
     ctx.save()
     ctx.lineWidth = 1
@@ -384,7 +391,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     ctx.globalAlpha = .36*(1-age)
     for (const source of scan.sources) {
       const [x,z] = project(source.x,source.z)
-      const [edge] = project(source.x+vanguard.radar,source.z)
+      const [edge] = project(source.x+atlas.radar,source.z)
       ctx.beginPath()
       ctx.arc(x,z,Math.abs(edge-x)*age,0,Math.PI*2)
       ctx.stroke()
@@ -439,11 +446,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     for (const u of game.squad || []) {
       if (!active(u)) continue
       const {x,z} = u.pos
-      const reach = u.armour === 7 ? vanguard.thermal : 55
+      const reach = u.armour === 7 ? atlas.thermal : 55
       for (const t of game.enemies) {
         if (!threat(t)) continue
         const {x:tx,z:tz} = t.pos
-        // Nightfall reaches 55 m and Vanguard reaches 100 m. Both need a
+        // Specter reaches 55 m and Atlas reaches 100 m. Both need a
         // clear line of sight before they can show a heat signature.
         if ((x-tx)**2 + (z-tz)**2 > reach**2 || !game.nav?.los?.(x,z,tx,tz)) continue
 
@@ -566,8 +573,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Each suit has a supply price and a starting health value in HP.
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
-             {name:'Nightfall', cost:200, hp:175, needs},
-             {name:'Vanguard', cost:3000, hp:500, needs})
+             {name:specterName, cost:200, hp:175, needs},
+             {name:atlasName, cost:3000, hp:500, needs})
 
   // Each row gives protection for four body parts. Keep the rows in the
   // same order as the suits above. Higher ratings mean better protection.
@@ -578,7 +585,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Use the same armor and plate calculation for the viewer and combat.
   if (typeof document !== 'undefined') watchLoadout(combine,plates)
-  api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel, Nightfall and Vanguard')
+  api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel, '+specterName+' and '+atlasName)
 }
 
 // 8. Drawing the thermal glow
@@ -643,7 +650,7 @@ function heatSignatures(T) {
   return target => {
     if (!material) build()
     const glow = new T.v(plane,material)
-    glow.name = 'Nightfall thermal'
+    glow.name = 'Thermal signature'
     // Draw each glow separately and let clicks pass through it so it
     // can't get in the way when the player aims at something.
     glow.userData.noInstance = true
@@ -681,9 +688,11 @@ function heatSignatures(T) {
 function battlefieldArmor(T) {
   const worn = new WeakMap()
   const models = new Map()
-  function buildNightfall() {
+  function buildSpecter() {
     // New pieces go on the upper body until we switch to the leg below.
     const upper = new T.J(), leg = new T.J(), cube = new T.B(1,1,1)
+    upper.name = specterName+' upper'
+    leg.name = specterName+' leg'
     let root = upper
 
     // Pick the finishes for the metal plates, dark joints, silver visor,
@@ -775,7 +784,7 @@ function battlefieldArmor(T) {
     // Match the upper body's lean and attach each leg guard to the
     // corresponding leg so it follows the Dropnaut's stride.
     if (!upper || !T) return
-    if (!models.has(id)) models.set(id,id === 6 ? buildNightfall() : buildFieldArmor(T,id))
+    if (!models.has(id)) models.set(id,id === 6 ? buildSpecter() : buildFieldArmor(T,id))
     const model = models.get(id)
     const suit = model.upper.clone()
     suit.rotation.x = u.body.hunch || 0
@@ -797,7 +806,7 @@ function battlefieldArmor(T) {
 function coverArms(T,u,suit,model) {
   const body = u.body
   const sleeves = new T.J()
-  sleeves.name = 'Vanguard sleeves'
+  sleeves.name = atlasName+' sleeves'
   // The arm poses already include the soldier's lean. Undo the extra
   // tilt that the breastplate needs, so the sleeves won't lean twice.
   sleeves.rotation.x = -suit.rotation.x
@@ -831,11 +840,11 @@ function coverArms(T,u,suit,model) {
   }
 }
 
-// Bastion, Citadel and Vanguard use the colors from their portraits.
+// Bastion, Citadel and Atlas use the colors from their portraits.
 // The measurements below are in meters. The front of the suit faces +z.
 function buildFieldArmor(T,id) {
   const heavy = id === 5
-  const name = id === 7 ? 'Vanguard' : heavy ? 'Citadel' : 'Bastion'
+  const name = id === 7 ? atlasName : heavy ? 'Citadel' : 'Bastion'
   const {plate,rim,light,dark} = fieldColors(id)
   const metal = new T.K({vertexColors:true,metalness:.16,roughness:.62})
   const glass = new T.w({vertexColors:true})
@@ -890,7 +899,7 @@ function buildFieldArmor(T,id) {
     }
   }
 
-  if (id === 7) return buildVanguard(panel,finish)
+  if (id === 7) return buildAtlas(panel,finish)
 
   // Bastion has a low, rounded crown and a recessed amber slit.
   // Citadel's wider blue visor reaches the armored sides of the helmet.
@@ -966,9 +975,9 @@ function buildFieldArmor(T,id) {
   return {upper,leg:finish('leg')}
 }
 
-// Vanguard has a short, swept brow, a gold lens, a split breastplate
+// Atlas has a short, swept brow, a gold lens, a split breastplate
 // and two blue power cells that are visible from the overhead camera.
-function buildVanguard(panel,finish) {
+function buildAtlas(panel,finish) {
   const {plate,rim,dark,light}=fieldColors(7)
   const green='#334a3e', bronze='#b67323', bone='#d1d3b3'
   // A dark pressure seal sits underneath the helmet and around the neck.
@@ -1097,20 +1106,20 @@ function watchLoadout(combine,plates) {
     const row = well.nextElementSibling
     if (row?.matches('.lo-stats')) {
       const pace = row.children[1]
-      const tag = row.querySelector('[data-vanguard]')
+      const tag = row.querySelector('[data-atlas]')
       if (suit === 7 && pace) {
-        const pct = Math.round(100 * vanguard.speed * (plates[kit]?.speed || 1))
+        const pct = Math.round(100 * atlas.speed * (plates[kit]?.speed || 1))
         const content = '<b>'+pct+'%</b>'
         const title = pace.querySelector('i')?.outerHTML || ''
         if (pace.innerHTML !== title+content) pace.innerHTML = title+content
         if (!tag) {
           const extra = document.createElement('span')
-          extra.dataset.vanguard = ''
-          extra.title = 'Recharges '+vanguard.rate+' points per second after '+vanguard.delay+
-            ' seconds without a hit. Full night vision, '+vanguard.thermal+' m thermal and '+
-            vanguard.radar+' m linked radar. Suits, powered masts, crewed vehicles and drones share targets '+
-            'with the whole squad every '+vanguard.sweep+' seconds.'
-          extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+vanguard.capacity+'</b>'
+          extra.dataset.atlas = ''
+          extra.title = 'Recharges '+atlas.rate+' points per second after '+atlas.delay+
+            ' seconds without a hit. Full night vision, '+atlas.thermal+' m thermal and '+
+            atlas.radar+' m linked radar. Suits, powered masts, crewed vehicles and drones share targets '+
+            'with the whole squad every '+atlas.sweep+' seconds.'
+          extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+atlas.capacity+'</b>'
           row.append(extra)
         }
       } else if (tag) {
@@ -1146,8 +1155,8 @@ function watchLoadout(combine,plates) {
       }
       ratings(well)
     }
-    if (suit === 7) paintVanguard(c.getContext('2d'))
-    else if (suit === 6) paintNightfall(c.getContext('2d'))
+    if (suit === 7) paintAtlas(c.getContext('2d'))
+    else if (suit === 6) paintSpecter(c.getContext('2d'))
     else if (suit === 4 || suit === 5) paintPlates(c.getContext('2d'),suit)
   }
 
@@ -1184,7 +1193,7 @@ function fieldColors(suit) {
 }
 // Follow the same outline as the field model. The visor is offset by
 // one pixel to catch a reflection. Keep the player's gun visible.
-function paintVanguard(ctx) {
+function paintAtlas(ctx) {
   const {plate,rim,light,dark}=fieldColors(7)
   const shade='#334a3e'
   function block(color,x,y,w,h) {
@@ -1300,10 +1309,10 @@ function paintPlates(ctx,suit) {
   ctx.restore()
 }
 
-// Nightfall covers the whole body, including the boots and silver visor.
+// Specter covers the whole body, including the boots and silver visor.
 // The loadout picture is made of colored rectangles. Leave room across
 // the middle for the weapon the game already drew.
-export function paintNightfall(ctx) {
+export function paintSpecter(ctx) {
   const ink='#111a23', dark='#24313d', shell='#394c5c', rim='#62798a', light='#92a9b6'
   const amber='#f2a43c', ice='#a4f4ff'
 

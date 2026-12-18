@@ -119,10 +119,10 @@ const jumper={...restored,armour:6,plateKit:0,body:{upper}}
 const team={squad:[jumper]}
 hooks.siteLoaded(team)
 hooks.update(team)
-assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','Nightfall','Vanguard'])
+assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','RX-4 Specter','AX-7 Atlas'])
 assert.deepEqual({...core.SHe(jumper)},{head:9,torso:10,arm:7,leg:8})
 assert.equal(upper.children.length,1)
-assert.equal(upper.children[0].name,'')
+assert.equal(upper.children[0].name,'RX-4 Specter upper')
 assert.equal(upper.children[0].children[0].geometry.type,'BoxGeometry')
 jumper.body={upper:new T.J()}
 hooks.update(team)
@@ -132,7 +132,7 @@ jumper.armour=3
 hooks.update(team)
 assert.equal(jumper.body.upper.children.length,0)
 assert.equal(jumper.zones,undefined)
-console.log('Passed Nightfall stats, mesh creation, body replacement and removal')
+console.log('Passed Specter stats, mesh creation, body replacement and removal')
 
 // Changing outfits can reuse a soldier's body. Check that each change
 // replaces all three pieces, even when the game rebuilds just one leg.
@@ -235,7 +235,7 @@ console.log('Passed price, night sight, thermal range, obstructions, boarding an
     unit(11,{calm:true}),unit(12,{mounted:true}),unit(13,{structure:true})]
   const mission={squad:[scout(),scout()],time:0,nav:{los:(x,z,tx)=>tx>0},
     enemies:[atLimit,nearby,...others]}
-  const glow=t=>t.mesh.getObjectByName('Nightfall thermal')
+  const glow=t=>t.mesh.getObjectByName('Thermal signature')
   hooks.update(mission)
   const first=glow(atLimit)
   assert(first && glow(nearby))
@@ -275,6 +275,323 @@ console.log('Passed price, night sight, thermal range, obstructions, boarding an
   }
 }
 console.log('Passed thermal glow filtering, shared spotting, fading, cleanup and targeting checks')
+
+// Compare the two suits in the same night mission. The blue sweep should
+// run once per wearer but an overlapping target only gets one amber dot.
+{
+  const scout=armour=>({side:'friendly',armour,pos:{x:0,z:0}})
+  const unit=(x,other={})=>({side:'hostile',pos:{x,z:0},mesh:new T.J(),...other})
+  const first=scout(7),second=scout(7),older=scout(6)
+  const edge=unit(100),far=unit(101),covered=unit(-42),limit=unit(150)
+  const ignored=[unit(151),unit(20,{side:'friendly'}),unit(10,{dead:true}),
+    unit(11,{neutral:true}),unit(7,{civilian:true}),unit(9,{calm:true}),unit(12,{boarded:true}),
+    unit(20,{mounted:true}),unit(8,{structure:true}),unit(9,{indoors:true})]
+  const mission={squad:[first,second,older],time:0,atmos:{dark:1},
+    nav:{los:(x,z,tx)=>tx>=0},fog:{seen:()=>false},enemies:[edge,far,covered,limit,...ignored]}
+  const dots=[],rings=[]
+  const ctx={save(){},restore(){},beginPath(){},stroke(){},fill(){},
+    arc(x,z,r){(r===2.1?dots:rings).push([x,z,r])}}
+  const read=()=>{
+    dots.length=rings.length=0
+    hooks.minimap(ctx,(x,z)=>[x,z],mission)
+    return dots.map(d=>d[0])
+  }
+  hooks.update(mission,0)
+  assert.deepEqual(hooks.sight(mission).map(row=>row[2]),[44,44,44*.8])
+  assert.equal(sightMultiplier(mission,first)*core.IS(mission,true),1)
+  assert.equal(sightMultiplier(mission,older),1)
+  assert.equal(sightMultiplier(mission,unit(12,{armour:7})),1)
+  mission.atmos.stormCut=.2
+  assert.equal(hooks.sight(mission)[0][2],44*.8)
+  assert(Math.abs(sightMultiplier(mission,first)*core.IS(mission,true)-.8)<1e-7)
+  mission.atmos.stormCut=0
+  assert.equal(edge.revealedUntil,.5)
+  assert(edge.mesh.getObjectByName('Thermal signature'))
+  assert([far,covered,limit].every(u=>u.revealedUntil>0&&!u.mesh.children.length))
+  assert(ignored.every(u=>u.revealedUntil==null&&!u.mesh.children.length))
+  assert.deepEqual(read(),[100,101,-42,150])
+  assert.equal(rings.length,2)
+  covered.pos.x=-49
+  limit.pos.x=160
+  mission.time=1
+  hooks.update(mission,1)
+  assert.deepEqual(read(),[100,101,-49,160])
+  assert.equal(rings[0][2],75)
+  mission.time=2
+  hooks.update(mission,1)
+  assert.deepEqual(read(),[100,101,-49])
+  mission.fog.seen=x=>x===100
+  assert.deepEqual(read(),[101,-49])
+  covered.dead=true
+  assert.deepEqual(read(),[101])
+  hooks.liveRestore(mission)
+  assert.deepEqual(read(),[])
+  hooks.update(mission,0)
+  assert.deepEqual(read(),[101])
+  first.armour=6
+  second.boarded=true
+  hooks.update(mission,0)
+  assert.deepEqual(read(),[])
+  assert.equal(sightMultiplier(mission,second),1)
+  first.armour=7
+  hooks.update(mission,0)
+  hooks.aboard(mission)
+  assert.deepEqual(read(),[])
+}
+console.log('Passed full night sight, 100 m thermal, 150 m radar, shared pings, tracking and cleanup')
+
+// Separate the sensors by more than two scan radii. Each contact can
+// only come from its own sensor. Losing a mast should leave the rest on.
+{
+  const mk=(x,more={})=>({side:'friendly',pos:{x,z:0},...more})
+  const suit=mk(0,{armour:7}),scout=mk(500,{armour:7})
+  const car=mk(1000,{isVehicle:true,crew:[{}]})
+  const drone=mk(1500,{isDrone:true})
+  const radar={kind:'radar',x:2000,z:0,built:true,online:true}
+  const tether={...radar,kind:'droneMast',x:2500}
+  const enemies=Array.from({length:8},(_,i)=>mk(i*500+149,{side:'hostile'}))
+  const mission={squad:[suit,scout],time:0,nav:{los:()=>false},enemies,
+    vehicles:[car,mk(3000,{crewed:true,side:'hostile'})],
+    drones:[drone,mk(3500,{side:'hostile'})],
+    fob:{powered:true,structures:[radar,tether],isOn:m=>m.online}}
+  const see=()=>enemies.map(t=>t.revealedUntil>mission.time)
+  const tick=dt=>{mission.time+=dt;hooks.update(mission,dt)}
+  tick(0)
+  assert.deepEqual(see(),[true,true,true,true,true,true,false,false])
+  assert.equal(suit.target,undefined)
+  assert.equal(car.target,undefined)
+  car.crew=[]
+  radar.online=false
+  tick(.6)
+  assert.deepEqual(see(),[true,true,false,true,false,true,false,false])
+  car.crewed=true
+  drone.dead=true
+  mission.fob.powered=false
+  scout.downed=true
+  tick(.6)
+  assert.deepEqual(see(),[true,false,true,false,false,false,false,false])
+  enemies[2].revealedUntil=300
+  car.wrecked=true
+  drone.dead=false
+  drone.removed=true
+  mission.fob.powered=true
+  tether.wrecked=true
+  tick(.6)
+  assert.deepEqual(see(),[true,false,true,false,false,false,false,false])
+  suit.extracted=true
+  tick(.6)
+  assert.deepEqual(see(),[false,false,true,false,false,false,false,false])
+  assert.equal(enemies[2].revealedUntil,300)
+}
+console.log('Passed linked radar coverage, crew changes, power loss, sensor removal and independent sightings')
+
+const legs={upper:new T.J(),legL:new T.J(),legR:new T.J()}
+jumper.body=legs
+jumper.armour=6
+hooks.update(team)
+hooks.update(team)
+for(const limb of Object.values(legs)) assert.equal(limb.children.length,1)
+assert.notEqual(legs.legL.children[0],legs.legR.children[0])
+assert.equal(legs.legL.children[0].children.length,11)
+jumper.armour=1
+hooks.update(team)
+for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
+const parts=source('loadout-parts-')
+assert(parts.includes('[o.weapon,o.mk,o.armour,'))
+const draw=vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
+const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
+const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
+  for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
+}}
+draw({getContext:()=>canvasCtx},{armour:6,weapon:'rifle',frag:2,smoke:2,sidearm:1},{role:'leader'})
+const {paintSpecter}=await import('./local.deeprefit/main.js')
+paintSpecter(canvasCtx)
+for(let y=58;y<95;y++)for(const x of [25,38])assert(!['#4d5848','#2e3830','#11181c'].includes(pixels[y][x]))
+if(process.argv.includes('--preview'))fs.writeFileSync('nightfall-pixels.json',JSON.stringify(pixels))
+console.log('Passed both leg attachments, removal and full preview coverage')
+
+// Apply can replace just the four ratings while keeping the same portrait.
+// Simulate that redraw and check that a normal suit stays untouched.
+{
+  const labels={head:{},torso:{},arms:{},legs:{}}
+  const observers=new Map()
+  const well={
+    querySelector(selector){
+      if(selector.startsWith('canvas')) return portrait
+      return labels[selector.match(/lo-zone--(\w+)/)[1]]
+    }
+  }
+  const portrait={
+    width:64,height:100,dataset:{loDoll:'rifle:0:6:none:q1'},
+    matches:()=>true,closest:()=>well,getContext:()=>canvasCtx
+  }
+  const page={documentElement:{},querySelectorAll:()=>[portrait]}
+  class Observer {
+    constructor(callback){this.callback=callback}
+    observe(target){observers.set(target,this.callback)}
+  }
+  const script=fs.readFileSync(new URL('./local.deeprefit/main.js',import.meta.url),'utf8')
+  const start=script.indexOf('function watchLoadout(')
+  assert(start>=0)
+  const watch=vm.runInNewContext(script.slice(start,script.indexOf('export function paintSpecter'))+'\nwatchLoadout',
+    {document:page,MutationObserver:Observer,paintSpecter})
+  watch(core.f2,core.et)
+  const original=['4','5','2','2']
+  for(const [armor,visor] of [[6,'#edf6fc'],[7,'#ffaf36'],[4,'#edac5c'],[5,'#7bd1ee'],[3,'#9fc0c6']]){
+    const resetLabels=()=>Object.values(labels).forEach((node,i)=>node.textContent=original[i])
+    resetLabels()
+    draw(portrait,{armour:armor,weapon:'rifle',plate:1},{role:'rifleman'})
+    portrait.dataset.loDoll=(armor===7?'local.deeprefit:plasmaRifle':'rifle')+':0:'+armor+':none:q1'
+    observers.get(page.documentElement)([{type:'attributes',target:portrait,addedNodes:[]}])
+    const values=()=>Object.values(labels).map(node=>node.textContent)
+    const expected=Object.values(core.f2(armor,1)).map(String)
+    assert.deepEqual(values(),expected)
+    assert.equal(pixels[11][28],visor)
+    resetLabels()
+    observers.get(well)()
+    assert.deepEqual(values(),expected)
+  }
+}
+console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
+
+assert(s.includes('Xn as oK,') && combat.includes('absorb:le'))
+assert.equal(core.er[6].hp,175)
+const vanilla=vm.runInContext(latest ? `
+const tc=class {}, w4n=e=>e.side==="friendly"&&!e.civilian
+Math.random=()=>.999
+${get(/(const DBs=.*?),XBs=/)};
+${get(/(const BHe=3.5;function tWs.*?const k4n=\{body:.6\})/)}
+;tWs` : current ? `
+const tc=class {}, h4n=e=>e.side==="friendly"&&!e.civilian,
+o4n=${get(/o4n=(\{head:4,.*?\}),a4n/)}
+Math.random=()=>.999
+${get(/(const DBs=.*?),WBs=/)};
+${get(/(const FHe=3.5;function VBs.*?const g4n=\{body:.6\})/)}
+;VBs` : `
+const tc=class {}, X6n=e=>e.side==="friendly"&&!e.civilian,
+B6n=${get(/B6n=(\{head:4,.*?\}),W6n/)}
+Math.random=()=>.999
+${get(/(const uBs=.*?),yBs=/)};
+${get(/(const THe=3.5;function kBs.*?const e4n=\{body:.6\})/)}
+;kBs`,ctx)
+core.oK.absorb=vanilla
+const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
+const sim={squad:[wearer]}
+hooks.liveRestore(sim)
+hooks.update(sim)
+assert.equal(wearer.maxHp,185)
+assert.equal(wearer.hp,92.5)
+for(const [zone,mult] of [['torso',.6],['blast',.4],['head',.6],['bleed',1]]) {
+  const hit={zone,ap:3}
+  const before=vanilla(wearer,50,null,sim,{...hit})
+  assert.equal(core.oK.absorb(wearer,50,null,sim,hit),before*mult)
+}
+wearer.bleed+=2
+wearer.suppressed+=.8
+assert.equal(wearer.bleed,.5)
+assert.equal(wearer.suppressed,.4)
+wearer.bleed=wearer.suppressed=0
+assert.equal(wearer.bleed,0)
+assert.equal(wearer.suppressed,0)
+wearer.armour=2
+hooks.update(sim)
+wearer.bleed+=1
+assert.equal(wearer.bleed,1)
+assert.equal(core.oK.absorb(wearer,50,null,sim,{zone:'torso'}),vanilla(wearer,50,null,sim,{zone:'torso'}))
+console.log('Passed native damage, blast, bleed, suppression, HP and removal checks')
+
+// Use a high AP hit to take random deflections out of the shield test.
+// The same hit should damage health only after all 300 points run out.
+{
+  const key='mod:local.deeprefit:vanguard'
+  const pilot={side:'friendly',speed:3.8,armour:7,hp:50,maxHp:100,
+    body:{upper:new T.J(),legL:new T.J(),legR:new T.J()},pos:{x:0,z:0}}
+  const mission={squad:[pilot]}
+  const close=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' != '+b)
+  const hit=(unit,n)=>core.oK.absorb(unit,n,null,mission,{zone:'torso',ap:25})
+  hooks.siteLoaded(mission)
+  assert.equal(core.er[7].cost,3000)
+  assert.equal(pilot.hp,250)
+  assert.equal(pilot.maxHp,500)
+  assert.equal(pilot.nvg,true)
+  assert.equal(pilot.body.upper.children[0].name,'AX-7 Atlas upper')
+  assert.equal(pilot.body.legL.children[0].name,'AX-7 Atlas leg')
+  for(const limb of Object.values(pilot.body))if(limb?.isGroup)limb.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    assert(mesh.geometry.attributes.position.array.every(Number.isFinite))
+    assert(mesh.geometry.attributes.normal.array.every(Number.isFinite))
+  })
+  // Move the elbow and the hand separately, as the game does while aiming.
+  const guards=pilot.body.upper.getObjectByName('AX-7 Atlas sleeves')
+  assert.equal(guards.children.length,4)
+  assert(guards.children.every(g=>!g.visible))
+  pilot.anim={al:guards.children.map((_,i)=>{
+    const pose=new T.J()
+    pose.position.set(i<2?-.25:.25,i%2?.18:.45,.02)
+    pose.rotation.x=-i*.26
+    pose.updateMatrix()
+    return new Float64Array(pose.matrix.elements)
+  })}
+  pilot.body.upper.updateMatrixWorld(true)
+  for(const [i,guard] of guards.children.entries()){
+    assert(guard.visible)
+    assert.deepEqual(guard.matrix.elements,[...pilot.anim.al[i]])
+  }
+  pilot.anim.al[3][14]=.35
+  pilot.armGone={L:true}
+  pilot.body.upper.updateMatrixWorld(true)
+  assert.deepEqual(guards.children.map(g=>g.visible),[false,false,true,true])
+  assert.equal(guards.children[3].matrix.elements[14],.35)
+  assert.equal(guards.children[1].matrix.elements[14],.02)
+  pilot.armGone=null
+  const previous=pilot.body
+  const original=new T.C('#935a3b')
+  pilot.body={upper:new T.J(),legL:new T.J(),legR:new T.J(),hunch:.18,foreCol:original}
+  hooks.update(mission,0)
+  assert.equal(previous.upper.children.length,0)
+  assert.equal(previous.foreCol,undefined)
+  assert.notEqual(pilot.body.foreCol,original)
+  const right=pilot.body.upper.getObjectByName('AX-7 Atlas gauntlet R')
+  pilot.body.upper.updateMatrixWorld(true)
+  close(right.matrixWorld.elements[14],.35)
+  for(let i=0;i<100;i++)hooks.update(mission,.05)
+  close(pilot.speed,5.32)
+  assert.equal(hit(pilot,500),0)
+  close(pilot[key].charge,120)
+  hooks.update(mission,2)
+  // A second hit would deal 180. The remaining 120 must leave 60 damage.
+  close(hit(pilot,500),60)
+  hooks.update(mission,2)
+  close(pilot[key].charge,0)
+  close(hit(pilot,100),36)
+  hooks.update(mission,1)
+  close(pilot[key].wait,4)
+  const restored={...pilot,body:null,[key]:{...pilot[key]}}
+  mission.squad=[restored]
+  hooks.liveRestore(mission)
+  close(restored.speed,5.32)
+  hooks.update(mission,4.5)
+  close(restored[key].charge,30)
+  hooks.update(mission,8)
+  close(restored[key].charge,300)
+  const rectangles=[]
+  restored.selected=true
+  mission.pr={worldToScreen:()=>({x:72,y:100})}
+  hooks.hud({save(){},restore(){},fillRect(...r){rectangles.push(r)}},mission)
+  assert.equal(rectangles[2][2],36)
+  pilot.armour=5
+  hooks.update({squad:[pilot]},0)
+  assert.equal(pilot.body.foreCol,original)
+  assert.equal(pilot.body.upper.getObjectByName('AX-7 Atlas sleeves'),undefined)
+  // The game's equipment purchase sets max HP and the new suit together.
+  Object.assign(restored,{armour:3,maxHp:100,hp:100})
+  hooks.update(mission,.1)
+  close(restored.speed,3.8)
+  assert.equal(restored[key],undefined)
+  assert.equal(restored.zones,undefined)
+  assert.equal(hit(restored,100),60)
+}
+console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, meter and removal')
 
 // Check the three tables together. Each gun needs a matching piece of
 // gear, an information card and a model with a muzzle and two handholds.

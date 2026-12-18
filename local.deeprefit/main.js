@@ -7,7 +7,7 @@ export default async function setup(api) {
   install(api, core, await import(new URL('./assets/three-DNGhLaq4.js', document.baseURI).href))
 }
 
-export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns}, T) {
+export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates, eT: guns, IV: range, IS: visibility}, T) {
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
       suits.length !== 4 || suits[3].cost !== 32 || zones.length !== 4 ||
@@ -16,6 +16,48 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     throw Error('Beyond Mk III needs the original Dropnauts 0.1.0 equipment tables')
   }
   const dress = nightfall(T)
+  const optics = new WeakMap()
+  function vision(u) {
+    if (u.armour === 6 && !optics.has(u)) {
+      optics.set(u, Object.getOwnPropertyDescriptor(u,'nvg'))
+      Object.defineProperty(u,'nvg',{value:true, configurable:true, writable:true, enumerable:false})
+    } else if (u.armour !== 6 && optics.has(u)) {
+      const prior = optics.get(u)
+      if (prior) Object.defineProperty(u,'nvg',prior)
+      else delete u.nvg
+      optics.delete(u)
+    }
+  }
+  function active(u) {
+    return u?.armour === 6 && u.side === 'friendly' && u.pos && !u.dead &&
+      !u.civilian && !u.isVehicle && !u.extracted && !u.boarded && !u.away &&
+      !u.transit && !u.indoors && u.alive !== false
+  }
+  // Mirror the game's NVG fog source without buying or toggling squad gear.
+  function sight(game) {
+    if (!game?.squad || visibility(game) > .985) return null
+    const radius = range * visibility(game,true)
+    return game.squad.filter(active).map(u=>[u.pos.x,u.pos.z,radius,true,'nvg'])
+  }
+  const scans = new WeakMap()
+  function thermal(game) {
+    const now = game?.time
+    if (!Number.isFinite(now) || !game.nav?.los || !game.enemies) return
+    const last = scans.get(game)
+    if (now >= last && now-last < .2) return
+    scans.set(game,now)
+    for (const u of game.squad || []) {
+      if (!active(u)) continue
+      const {x,z} = u.pos
+      for (const t of game.enemies) {
+        if (!t?.pos || t.dead || t.alive === false || t.structure || t.civilian ||
+            t.side === 'friendly' || t.extracted || t.boarded || t.indoors || t.away) continue
+        const {x:tx,z:tz} = t.pos
+        if ((x-tx)**2 + (z-tz)**2 <= 55**2 && game.nav.los(x,z,tx,tz))
+          t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
+      }
+    }
+  }
   const needs = 'armory+workshop'
   const variants = new WeakMap()
   const originals = new WeakMap()
@@ -46,6 +88,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     for (const u of game?.squad || []) {
       if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
       refit(u)
+      vision(u)
       dress(u)
       // The unplated fallback caps at Hardshell. Use the native zone
       // override, recomputing it whenever the suit or plate kit changes.
@@ -72,16 +115,17 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
   }
 
-  api.registerSystem({name:'refits', siteLoaded:refresh, update:refresh,
+  api.registerSystem({name:'refits', siteLoaded:refresh, sight,
+    update(game) { refresh(game); thermal(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
   marks.push({name:'Mk IV', cost:60, dmg:1.3, recoil:.60, ap:1, needs},
              {name:'Mk V', cost:90, dmg:1.4, recoil:.50, ap:1, needs})
   suits.push({name:'Bastion', cost:52, hp:100, needs},
              {name:'Citadel', cost:80, hp:100, needs},
-             {name:'Nightfall', cost:68, hp:100, needs})
+             {name:'Nightfall', cost:200, hp:100, needs})
   zones.push({head:5, torso:6, arm:3, leg:3},
              {head:6, torso:7, arm:4, leg:4},
-             {head:7, torso:6, arm:3, leg:5})
+             {head:9, torso:10, arm:7, leg:8})
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
 }
 

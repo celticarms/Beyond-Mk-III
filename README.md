@@ -10,8 +10,7 @@ Bastion, Citadel and Nightfall now have distinct loadout portraits. Pick a suit 
 
 ![Loadout portraits from left to right showing Hardshell, Bastion, Citadel and Nightfall](docs/loadout.jpg)
 
-This release also fixes a startup failure after a game update renamed a file. The automated tests passed on Dropnauts 0.1.0, Steam build 27492408. We checked armor selection, Apply, Cancel and Nightfall thermals in a copied mission.
-
+This release also fixes a startup failure after a game update renamed a file
 ## Nightfall thermals
 
 Enemies picked up by Nightfall glow orange with a soft blue edge. The top row shows the enemies before the scan. The bottom row shows them with thermals active.

@@ -2,6 +2,10 @@
 
 A Dropnauts mod for anyone who wants to keep upgrading their squad after Mk III. It adds two refits for existing firearms and three suits of armor. Build the **Armoury** and **Fabrication Workshop** to unlock them in the loadout screen.
 
+[Download 0.5.1 with comments](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.1-learning/Beyond-Mk-III-0.5.1-learning.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 11 versions](HISTORY.md)
+
+**Compatibility** — The latest test run stopped because the test script looks for internal names that changed in a newer build of Dropnauts 0.1.0. Gameplay on that build is unverified.
+
 ## Nightfall thermals
 
 In **0.5.1**, enemies picked up by Nightfall glow orange with a soft blue edge. The top row shows the enemies before the scan. The bottom row shows them with thermals active.
@@ -45,5 +49,3 @@ node test-deeprefit.mjs "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts
 ```
 
 The mod and tests rely on the equipment lists and code in Dropnauts 0.1.0. A game update that changes those can break compatibility.
-
-[Version history](HISTORY.md)

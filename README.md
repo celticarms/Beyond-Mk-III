@@ -2,19 +2,28 @@
 
 A Dropnauts mod for anyone who wants to keep upgrading their squad after Mk III. It adds two refits for existing firearms and three suits of armor. Build the **Armoury** and **Fabrication Workshop** to unlock them in the loadout screen.
 
-[Download 0.5.3](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.5.3/Beyond-Mk-III-0.5.3.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 13 versions](HISTORY.md)
+[Download 0.6.0](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.6.0/Beyond-Mk-III-0.6.0.zip) · [Read the annotated code](local.deeprefit/main.js) · [Browse all 14 versions](HISTORY.md)
 
 **Why are the comments so long?**
 
 I wrote this mod so you can learn from it, even if it's your first one. The extra detail explains why each part works and what to expect when you change it.
 
-## What's new in 0.5.2
+## What's new in 0.6.0
+
+Bastion and Citadel now have their own 3D models on the battlefield. Bastion has olive plates and a narrow amber visor. Citadel has slate-blue armor, broader shoulders and a wide cyan visor. Both match their loadout portraits, and the leg guards move with each stride.
+
+Armor ratings, supply costs and Nightfall's abilities are unchanged.
+
+![Bastion above Citadel. Each loadout portrait appears beside front, side and rear views of the suit in Dropnauts.](docs/bastion-citadel.jpg)
+
+## Loadout previews
 
 Bastion, Citadel and Nightfall now have distinct loadout portraits. Pick a suit to preview it. Press **Apply** and the four armor ratings stay on the selected suit. Cancel a change to see the previous loadout again.
 
 ![Loadout portraits from left to right showing Hardshell, Bastion, Citadel and Nightfall](docs/loadout.jpg)
 
-This release also fixes a startup failure after a game update renamed a file
+Version 0.5.2 also fixed a startup failure after a game update renamed a file.
+
 ## Nightfall thermals
 
 Enemies picked up by Nightfall glow orange with a soft blue edge. The top row shows the enemies before the scan. The bottom row shows them with thermals active.

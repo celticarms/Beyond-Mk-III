@@ -9,7 +9,7 @@
 //
 // Sections 1 through 6 cover how the upgrades work in a mission.
 // Section 7 lists the prices, weapon bonuses and armor ratings.
-// Sections 8 through 11 draw the thermal glow, suit and loadout portrait.
+// Sections 8 through 11 draw the thermal glow, suits and loadout portraits.
 //
 // In this file, u means one unit, t means a target and T holds the 3D tools.
 
@@ -45,7 +45,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
 
   // Section 9 builds the 3D armor. We call dress to put it on each wearer.
-  const dress = nightfall(T)
+  const dress = battlefieldArmor(T)
 
   // 2. Nightfall protection
   // Remember each wearer's normal bleeding and suppression rules so we
@@ -440,13 +440,13 @@ function heatSignatures(T) {
   }
 }
 
-// 9. Nightfall's 3D suit on the battlefield
-// Build one upper body and one armored leg. Each wearer gets a copy of
-// the upper body and two copies of the leg so each leg can move freely.
-function nightfall(T) {
+// 9. The three suits on the battlefield
+// Build each suit the first time someone wears it. Each Dropnaut gets
+// separate moving pieces, but the squad shares the shapes and materials.
+function battlefieldArmor(T) {
   const worn = new WeakMap()
-  let model
-  function build() {
+  const models = new Map()
+  function buildNightfall() {
     // New pieces go on the upper body until we switch to the leg below.
     const upper = new T.J(), leg = new T.J(), cube = new T.B(1,1,1)
     let root = upper
@@ -522,22 +522,26 @@ function nightfall(T) {
     return {upper,leg}
   }
 
-  // Keep the pieces if they're still attached to the right body parts.
-  // Remove them if the wearer changes suits or the game rebuilds the body.
+  // The same Dropnaut can change suits without changing body parts.
+  // Check both the suit number and the three attachment points.
   return u => {
-    const upper = u.armour === 6 && u.body?.upper
+    const id = u.armour
+    const upper = (id === 4 || id === 5 || id === 6) && u.body?.upper
     const old = worn.get(u)
-    if (old && upper && old.upper.parent === upper &&
-        old.left?.parent === u.body.legL && old.right?.parent === u.body.legR) return
+    if (old && old.id === id && upper && old.upper.parent === upper &&
+        old.left?.parent === (u.body.legL ?? undefined) &&
+        old.right?.parent === (u.body.legR ?? undefined)) return
     if (old) {
-      for (const piece of Object.values(old)) piece?.removeFromParent()
+      for (const piece of [old.upper,old.left,old.right]) piece?.removeFromParent()
       worn.delete(u)
     }
 
     // Match the upper body's lean and attach each leg guard to the
     // corresponding leg so it follows the Dropnaut's stride.
     if (!upper || !T) return
-    const suit = (model ??= build()).upper.clone()
+    if (!models.has(id)) models.set(id,id === 6 ? buildNightfall() : buildFieldArmor(T,id))
+    const model = models.get(id)
+    const suit = model.upper.clone()
     suit.rotation.x = u.body.hunch || 0
     upper.add(suit)
     function greave(parent) {
@@ -546,8 +550,138 @@ function nightfall(T) {
       parent.add(piece)
       return piece
     }
-    worn.set(u,{upper:suit,left:greave(u.body.legL),right:greave(u.body.legR)})
+    worn.set(u,{id,upper:suit,left:greave(u.body.legL),right:greave(u.body.legR)})
   }
+}
+
+// Bastion and Citadel use the exact colors from the loadout portraits.
+// The measurements below are in meters. The front of the suit faces +z.
+function buildFieldArmor(T,id) {
+  const heavy = id === 5
+  const name = heavy ? 'Citadel' : 'Bastion'
+  const {plate,rim,light,dark} = fieldColors(id)
+  const metal = new T.K({vertexColors:true,metalness:.16,roughness:.62})
+  const glass = new T.w({vertexColors:true})
+
+  // A leg or torso can have dozens of panels. Join them into two pieces
+  // for the game to draw, one for metal and one for the lit markings.
+  let solid = [], lit = []
+  function finish(part) {
+    const group = new T.J()
+    group.name = name+' '+part
+    for (const [faces,material] of [[solid,metal],[lit,glass]]) {
+      const positions = [], colors = []
+      for (const [color,a,b,c] of faces) {
+        positions.push(...a,...b,...c)
+        for (let i=0;i<3;i++) colors.push(color.r,color.g,color.b)
+      }
+      const shape = new T.e()
+      shape.setAttribute('position',new T.F(positions,3))
+      shape.setAttribute('color',new T.F(colors,3))
+      shape.computeVertexNormals()
+      const mesh = new T.v(shape,material)
+      mesh.receiveShadow = material === metal
+      group.add(mesh)
+    }
+    solid = []
+    lit = []
+    return group
+  }
+
+  // Each plate starts as a box. Cut trims the corners. Taper makes the
+  // top narrower, giving helmets and shoulders a sloping outer edge.
+  function panel(tint,x,y,z,width,height,depth,cut=0,taper=0) {
+    const faces = tint === light ? lit : solid
+    const color = new T.C(tint)
+    function ring(level,inset) {
+      const w=width/2-inset, d=depth/2-inset
+      const k=Math.min(cut,w*.9,d*.9)
+      const corners=k ? [[-w+k,d],[w-k,d],[w,d-k],[w,-d+k],
+                         [w-k,-d],[-w+k,-d],[-w,-d+k],[-w,d-k]]
+                      : [[-w,d],[w,d],[w,-d],[-w,-d]]
+      return corners.map(([dx,dz])=>[x+dx,y+level,z+dz])
+    }
+    const bottom=ring(-height/2,0), top=ring(height/2,taper)
+    // Join the two outlines, then close the top and bottom.
+    for (let i=0;i<top.length;i++) {
+      const j=(i+1)%top.length
+      faces.push([color,bottom[i],bottom[j],top[j]],[color,bottom[i],top[j],top[i]])
+      if (i>0 && j!==0) faces.push([color,top[0],top[i],top[j]],[color,bottom[0],bottom[j],bottom[i]])
+    }
+  }
+
+  // Bastion has a low, rounded crown and a recessed amber slit.
+  // Citadel's wider blue visor reaches the armored sides of the helmet.
+  const helmet = heavy ? .37 : .35
+  panel(dark,0,.661,.01,helmet,.195,.35,.048)
+  panel(plate,0,.781,0,helmet+.018,.122,.394,heavy ? .035 : .061,heavy ? .018 : .036)
+  panel(rim,0,.835,-.012,heavy ? .28 : .236,.042,.29,.034,.014)
+  panel(plate,0,.855,-.016,heavy ? .219 : .17,.013,.23,.022)
+  panel(rim,0,.736,.182,helmet,.027,.052,.016)
+  panel(dark,0,.686,.183,helmet-.016,.084,.041,.018)
+  panel(light,0,.689,.206,heavy ? .315 : .232,heavy ? .043 : .038,.014,.005)
+  panel(plate,0,.606,.163,.225,.079,.082,.021)
+  panel(dark,0,.615,.206,.125,.029,.012)
+  panel(plate,0,.675,-.155,helmet-.027,.11,.079,.024)
+  panel(rim,0,.695,-.196,heavy ? .216 : .144,.023,.01)
+  panel(dark,0,.538,0,.259,.11,.253,.055)
+
+  // The gray chest insert sits between the two shoulder straps. Keep it
+  // close to the body so the Dropnaut can still hold a rifle in front.
+  panel(plate,0,.332,.005,.468,.343,.336,.036)
+  panel(rim,0,.488,.151,.345,.027,.072,.012)
+  panel(dark,0,.331,.17,.31,.241,.035,.012)
+  // Leave the strip above the insert clear for the unit's own insignia.
+  panel('#80898b',0,.326,.19,.277,.181,.034,.012)
+  panel('#9ba4a6',0,.408,.208,.256,.013,.005)
+
+  // Wrap the back plate around the pack. Its top lip and signal strip
+  // help identify the wearer from the usual overhead camera angle.
+  panel(dark,0,.308,-.245,.372,.398,.203,.028)
+  panel(plate,0,.317,-.259,.347,.36,.205,.031)
+  panel(rim,0,.483,-.264,.356,.069,.215,.028,.012)
+  panel(plate,0,.511,-.263,.284,.033,.159,.018)
+  panel(light,0,.446,-.369,heavy ? .225 : .14,.02,.009)
+  for (const y of [.255,.301,.347]) panel(dark,0,y,-.363,.187,.016,.009)
+
+  // A dark waist under the belt covers the joint when the torso turns.
+  panel(dark,0,.039,0,.419,.219,.302,.046)
+  panel(plate,0,.087,0,.445,.098,.336,.04)
+  panel(rim,0,.09,.171,.128,.071,.025)
+  panel(dark,0,.09,.186,.088,.036,.01)
+
+  // Mirror the cheek guards, straps and shoulder pads. Citadel has a
+  // second layer under its broad caps. Bastion's caps slope inwards.
+  for (const side of [-1,1]) {
+    panel(plate,side*helmet/2,.673,0,.031,.116,.164,.012)
+    panel(rim,side*(helmet/2+.017),.673,0,.012,.065,.084,.004)
+    panel(rim,side*.177,.355,.177,.026,.236,.026,.006)
+    panel(rim,side*.177,.364,-.16,.026,.227,.027,.006)
+    const x=side*(heavy ? .306 : .282), span=heavy ? .216 : .169
+    if (heavy) panel(plate,x,.392,.014,.206,.102,.247,.032)
+    panel(dark,x,.458,.012,span+.014,.159,.299,.038)
+    panel(plate,x,.49,.012,span,.174,.315,.033)
+    panel(rim,x,.571,.012,span+.006,.046,.322,.032,heavy ? .008 : .019)
+    panel(plate,x,.596,.012,span-.052,.028,.248,.023,.009)
+    panel(light,x,.473,.173,.082,.022,.012)
+    panel(light,x,.473,-.149,.082,.022,.012)
+    panel(light,x+side*(span/2+.009),.472,.012,.009,.021,.085)
+  }
+  const upper=finish('upper')
+
+  // Leg measurements start at the hip. Leave the original boots exposed
+  // and put the light inside a raised frame on each knee.
+  const width=heavy ? .185 : .169
+  panel(dark,0,-.403,-.006,width-.005,.713,.204,.02)
+  panel(plate,0,-.211,.003,width,.292,.218,.024)
+  panel(rim,0,-.097,.005,width+.004,.031,.225,.021)
+  panel(dark,0,-.397,.014,width+.011,.16,.266,.028)
+  panel(rim,0,-.397,.127,width,.124,.066,.018)
+  panel(plate,0,-.397,.159,width-.04,.081,.02,.007)
+  panel(light,0,-.387,.172,.092,.019,.009)
+  panel(plate,0,-.588,-.005,width-.009,.24,.212,.022)
+  panel(rim,0,-.58,.103,.055,.16,.026,.011)
+  return {upper,leg:finish('leg')}
 }
 
 // 10. Updating the loadout screen
@@ -622,12 +756,14 @@ function watchLoadout(combine,plates) {
 // 11. Drawing the loadout portraits
 // Bastion has bronze trim. Citadel has a wider blue visor and shoulder
 // guards. Keep the weapon and pouches that the game drew underneath.
+function fieldColors(suit) {
+  return suit === 5
+    ? {plate:'#374960',rim:'#7f94ab',light:'#7bd1ee',dark:'#1b252b'}
+    : {plate:'#53594b',rim:'#93947b',light:'#edac5c',dark:'#1b252b'}
+}
 function paintPlates(ctx,suit) {
   const heavy = suit === 5
-  const plate = heavy ? '#374960' : '#53594b'
-  const rim = heavy ? '#7f94ab' : '#93947b'
-  const light = heavy ? '#7bd1ee' : '#edac5c'
-  const dark = '#1b252b'
+  const {plate,rim,light,dark} = fieldColors(suit)
   function box(color,x,y,w,h) {
     ctx.fillStyle=color
     ctx.fillRect(x,y,w,h)

@@ -118,6 +118,71 @@ assert.equal(jumper.body.upper.children.length,0)
 assert.equal(jumper.zones,undefined)
 console.log('Passed Nightfall stats, mesh creation, body replacement and removal')
 
+// Changing outfits can reuse a soldier's body. Check that each change
+// replaces all three pieces, even when the game rebuilds just one leg.
+{
+  const body=()=>({upper:new T.J(),legL:new T.J(),legR:new T.J(),hunch:.13})
+  const recruit=armour=>({side:'friendly',armour,body:body(),nvg:false,maxHp:100,hp:100})
+  const one=recruit(4),two=recruit(4)
+  const squad={squad:[one,two]}
+  const parts=u=>[u.body.upper,u.body.legL,u.body.legR].map(p=>p.children[0])
+  const widths=[]
+  hooks.siteLoaded(squad)
+  const initial=parts(one)
+  assert.notEqual(initial[0],parts(two)[0])
+  assert.equal(initial[0].children[0].geometry,parts(two)[0].children[0].geometry)
+  for(const [id,name,plate,light] of [[4,'Bastion',0x53594b,0xedac5c],[5,'Citadel',0x374960,0x7bd1ee]]){
+    one.armour=id
+    hooks.update(squad)
+    const [torso,left,right]=parts(one)
+    assert.equal(torso.name,name+' upper')
+    assert.equal(torso.rotation.x,one.body.hunch)
+    assert.notEqual(left,right)
+    assert.equal(left.children[0].geometry,right.children[0].geometry)
+    assert.equal(one.nvg,false)
+    assert.equal(one.maxHp,100)
+    assert.deepEqual({...one.zones},{...core.f9[id]})
+    for(const piece of [torso,left,right]){
+      assert.equal(piece.children.length,2)
+      const [armor,lights]=piece.children.map(mesh=>mesh.geometry)
+      for(const g of [armor,lights]){
+        g.computeBoundingBox()
+        assert(g.attributes.position.array.every(Number.isFinite))
+        assert(g.attributes.normal.array.every(Number.isFinite))
+        assert.equal(g.attributes.position.count,g.attributes.color.count)
+      }
+      const colors=armor.attributes.color
+      const palette=new Set()
+      const sample=new T.C()
+      for(let i=0;i<colors.count;i++) palette.add(sample.fromBufferAttribute(colors,i).getHex())
+      assert(palette.has(plate) && palette.has(0x1b252b))
+      assert.equal(new T.C().fromBufferAttribute(lights.attributes.color,0).getHex(),light)
+    }
+    widths.push(torso.children[0].geometry.boundingBox.max.x)
+    one.body.legL.rotation.x=.6
+    const knee=new T.V(0,-.4,.17)
+    assert(left.localToWorld(knee.clone()).distanceTo(right.localToWorld(knee.clone()))>.2)
+    hooks.update(squad)
+    assert.equal(parts(one)[0],torso)
+    one.body.legL=new T.J()
+    hooks.liveRestore(squad)
+    assert.equal(left.parent,null)
+    assert.equal(parts(one)[1].parent,one.body.legL)
+    assert.equal(parts(two)[0].name,'Bastion upper')
+  }
+  assert(widths[1]>widths[0])
+  for(const id of [6,5,4,3]){
+    const old=parts(one)
+    one.armour=id
+    hooks.update(squad)
+    assert(old.every(part=>part.parent===null))
+    for(const limb of [one.body.upper,one.body.legL,one.body.legR]){
+      assert.equal(limb.children.length,id===3?0:1)
+    }
+  }
+}
+console.log('Passed Bastion and Citadel models, colors, fit, swaps, reload and removal')
+
 assert.equal(core.er[6].cost,200)
 assert.equal(jumper.nvg,undefined)
 Object.assign(jumper,{armour:6,pos:{x:0,z:0},nvg:false})

@@ -109,15 +109,43 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     return game.squad.filter(active).map(u=>[u.pos.x,u.pos.z,radius,true,'nvg'])
   }
   const scans = new WeakMap()
+  const heat = heatSignatures(T)
+  function clearContacts(game) {
+    const scan = scans.get(game)
+    if (!scan) return
+    for (const contact of scan.contacts.values()) contact.glow.removeFromParent()
+    scans.delete(game)
+  }
+  function reset(game) {
+    clearContacts(game)
+    refresh(game)
+  }
   // Thermal spotting reveals individual enemies to the squad, even in daylight.
   // The surrounding terrain can stay hidden. Guns still have their usual range.
   function thermal(game) {
     const now = game?.time
-    if (!Number.isFinite(now) || !game.nav?.los || !game.enemies) return
-    const last = scans.get(game)
+    if (!Number.isFinite(now) || !game.nav?.los || !game.enemies) return clearContacts(game)
+    let scan = scans.get(game)
+    if (!scan || scan.site !== game.site || now < scan.last) {
+      clearContacts(game)
+      scan = {site:game.site, last:-Infinity, contacts:new Map()}
+      scans.set(game,scan)
+    }
+    const {contacts} = scan
+    // A gunshot or a drone can also reveal enemies. Only light up targets
+    // that a Nightfall wearer has actually spotted.
+    for (const [target,contact] of contacts) {
+      if (now >= contact.until || !canGlow(target) || contact.glow.parent !== target.mesh) {
+        contact.glow.removeFromParent()
+        contacts.delete(target)
+      } else {
+        // Fade gently as the last scan wears off.
+        contact.glow.userData.strength = Math.min(1,(contact.until-now)/.2)
+      }
+    }
     // Leave at least 0.2 seconds of game time between scans.
-    if (now >= last && now-last < .2) return
-    scans.set(game,now)
+    if (now-scan.last < .2) return
+    scan.last = now
     for (const u of game.squad || []) {
       if (!active(u)) continue
       const {x,z} = u.pos
@@ -128,8 +156,16 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
         // The target must be within 55 meters and in clear line of sight.
         // Each scan keeps the enemy visible for half a second, or longer
         // if something else, like a drone mast, already spotted them.
-        if ((x-tx)**2 + (z-tz)**2 <= 55**2 && game.nav.los(x,z,tx,tz))
-          t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
+        if ((x-tx)**2 + (z-tz)**2 > 55**2 || !game.nav.los(x,z,tx,tz)) continue
+        t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
+        if (!canGlow(t)) continue
+        let contact = contacts.get(t)
+        if (!contact) {
+          contact = {glow:heat(t), until:0}
+          contacts.set(t,contact)
+        }
+        contact.until = now + .5
+        contact.glow.userData.strength = 1
       }
     }
   }
@@ -199,7 +235,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Recheck gear when a mission starts, a save loads or the squad changes
   // equipment. Run thermal scans during tactical play.
-  api.registerSystem({name:'refits', siteLoaded:refresh, liveRestore:refresh, sight,
+  api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
     update(game) { refresh(game); thermal(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
   // Each weapon price is the supply cost for one step up. Damage and recoil
@@ -215,6 +251,80 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
              {head:9, torso:10, arm:7, leg:8})
   if (typeof document !== 'undefined') watchLoadout(zones[6])
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel and Nightfall')
+}
+
+// The glow follows the enemy model. When the game hides a model, it also
+// hides the glow. Skip people who are neutral, indoors or riding in a vehicle.
+function canGlow(t) {
+  return t.side === 'hostile' && !t.dead && t.alive !== false && !t.civilian &&
+    !t.neutral && !t.calm && !t.structure && !t.indoors && !t.away &&
+    !t.extracted && !t.boarded && !t.mounted && t.mesh?.isObject3D
+}
+
+// Draw a warm orange edge close to the target and let it cool to blue.
+// The game draws solid objects first, so the target and nearby cover hide
+// the parts of the glow behind them. All targets share one drawing recipe.
+function heatSignatures(T) {
+  let plane, material
+  function build() {
+    plane = new T.a2(1,1)
+    material = new T.ac({
+      transparent:true, depthTest:true, depthWrite:false, toneMapped:false,
+      uniforms:{strength:{value:1}},
+      vertexShader:`
+        varying vec2 offset, axis;
+        varying float radius;
+        void main() {
+          // Face the camera and follow the target's center line as it turns.
+          vec3 center = modelViewMatrix[3].xyz;
+          vec3 halfAxis = modelViewMatrix[1].xyz * 0.5;
+          axis = halfAxis.xy;
+          radius = length(modelViewMatrix[0].xyz);
+          offset = position.xy * 2.0 * (abs(axis) + radius * 2.0);
+          center.xy += offset;
+          // Keep the glow just behind the body, including the legs.
+          center.z += dot(offset,axis) * halfAxis.z / (dot(axis,axis) + radius*radius) - radius*.38;
+          gl_Position = projectionMatrix * vec4(center, 1.0);
+        }`,
+      fragmentShader:`
+        uniform float strength;
+        varying vec2 offset, axis;
+        varying float radius;
+        void main() {
+          float along = clamp(dot(offset, axis) / max(dot(axis, axis), 0.0001), -1.0, 1.0);
+          float distanceToBody = length(offset - along * axis) / radius;
+          float blue = smoothstep(0.86, 1.48, distanceToBody);
+          vec3 color = mix(vec3(1.0, 0.20, 0.02), vec3(0.02, 0.33, 1.0), blue);
+          float fade = 1.0 - smoothstep(1.10, 1.94, distanceToBody);
+          gl_FragColor = vec4(color, strength * fade * (0.27 - 0.09 * blue));
+        }`
+    })
+  }
+  return target => {
+    if (!material) build()
+    const glow = new T.v(plane,material)
+    glow.name = 'Nightfall thermal'
+    glow.userData.noInstance = true
+    glow.raycast = () => {}
+    // Size the glow to the hull on vehicles and to the body on foot.
+    if (target.isVehicle) {
+      const width = target.width || 2
+      glow.position.y = (target.bbox?.[1] || 2) / 2
+      glow.rotation.x = Math.PI / 2
+      glow.scale.set(width*.55,Math.max(0.1,(target.len || 4)-width),1)
+    } else if (target.isDrone) {
+      glow.scale.set(.45,.1,1)
+    } else {
+      glow.position.y = .99
+      glow.scale.set(.34,.84,1)
+    }
+    glow.onBeforeRender = () => {
+      material.uniforms.strength.value = glow.userData.strength
+      material.uniformsNeedUpdate = true
+    }
+    target.mesh.add(glow)
+    return glow
+  }
 }
 
 // Nightfall's appearance on the battlefield. Build one suit and give each

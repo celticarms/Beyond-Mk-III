@@ -30,18 +30,27 @@ const atlas = {capacity:300, delay:5, rate:60, speed:1.4,
 // Look up the files Dropnauts loaded at startup. The names change with
 // game updates and the game can clear its list of downloads before mods run.
 export default async function setup(api) {
-  const files = [...document.querySelectorAll('link[rel="modulepreload"]')].map(link=>link.href)
+  const files = [...document.querySelectorAll('link[rel="modulepreload"],script[type="module"][src]')].map(el=>el.href||el.src)
     .concat(performance.getEntriesByType('resource').map(r=>r.name))
   const asset = name => new URL('./assets/'+name, document.baseURI).href
   const find = pattern => files.find(url=>pattern.test(url) && url.startsWith(asset('')))
-  const boot = find(/\/boot-[\w-]+\.js$/)
-  const three = find(/\/three-[\w-]+\.js$/)
+  const boot = find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
+  const three = find(/\/three-[\w-]+\.js(?:\?.*)?$/)
   // On builds that don't list the startup file, try the current release
   // and then the earlier releases that supported Specter.
-  const core = boot ? await import(boot) : await import(asset('boot-BvNZvVKJ.js'))
+  const core = boot ? await import(boot) : await import(asset('boot-C3iwc6_q.js'))
+    .catch(()=>import(asset('boot-BvNZvVKJ.js')))
     .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
-  install(api, core, await import(three || asset('three-DNGhLaq4.js')))
+  const guns=api.getTable?.('WEAPONS')??core.eT
+  // Combat and night vision are private hooks. Check them before adding gear.
+  const hooks=core.oM && 'absorb' in Object(core.oM) && core.Jn===44
+    ? {IV:core.Jn,IS:core.Jk,oK:core.oM,K9:core.KD,fq:core.fr,IU:core.Jm}
+    : core
+  if(typeof hooks.IS!=='function'||typeof hooks.K9!=='function'||
+     !Number.isFinite(hooks.IV)||!('absorb' in Object(hooks.oK)))
+    throw Error('Beyond Mk III cannot find compatible night vision and combat hooks')
+  install(api, {...core,...hooks,eT:guns}, await import(three || asset('three-DNGhLaq4.js')))
 }
 
 // Give the game's short names readable ones. For example, eq becomes

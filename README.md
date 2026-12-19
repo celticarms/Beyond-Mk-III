@@ -1,6 +1,6 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.5](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.5/Beyond-Mk-III-0.7.5.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.7.6](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.6/Beyond-Mk-III-0.7.6.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 ## Armor
 
@@ -41,7 +41,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.5.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.7.6.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 

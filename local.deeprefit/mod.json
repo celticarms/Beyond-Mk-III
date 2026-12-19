@@ -1,7 +1,7 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "Adds a plasma rifle, railgun, minigun and heavy sniper rifle, Mk IV and V firearm refits and four suits. The RX-4 Specter costs 200 supply and offers 175 base HP, night vision and 55 m thermal spotting. The AX-7 Atlas costs 3,000 supply for 500 base HP, 40% faster movement, a rechargeable 300-point shield, full night vision and 100 m thermal spotting. Deploy an Atlas to link Atlas suits, powered radar and sentry drone masts, crewed friendly vehicles and drones. Each scans 150 m every two seconds. The squad can engage shared targets within range with a clear shot. Suits require the Armoury and Fabrication Workshop.",
   "script": "main.js"
 }

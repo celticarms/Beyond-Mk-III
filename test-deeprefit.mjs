@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {install} from './local.deeprefit/main.js'
+import {equipment,install} from './local.deeprefit/main.js'
 if (!process.argv[2]) throw Error('Pass the path to your Dropnauts resources/app.asar file. See README.md for an example.')
 const b=fs.readFileSync(process.argv[2])
 const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
@@ -12,11 +12,15 @@ function source(prefix){
   return b.toString('utf8',i,i+v.size)
 }
 const s=source('boot-')
-// The game renamed internal variables in build 27492408. The mod uses
-// the public exports, but these isolated tests also need the original names.
+// The game changes its private names between builds. Extract the functions
+// from the installed game so changes to the actual math fail these tests.
+const build27524100=!!entries['boot-C3iwc6_q.js']
 const latest=!!entries['boot-BvNZvVKJ.js']
 const current=!!entries['boot-Ic72MHNm.js']
-const bindings=latest
+const bindings=build27524100
+  ? ['ln as eT','Txe as eq','T5 as er','xC as f9','rVo as f2','pu as et','eKt as Jk','Qqt as Jn',
+    'Qn as oM','k8n as KD','$l as fr','s1r as Jm','AX as hR','UQs as p2']
+  : latest
   ? ['on as eT','k5e as eq','K_ as er','VE as f9','LUo as f2','Yd as et','nHt as IS','eHt as IV']
   : current
   ? ['on as eT','w5e as eq','K_ as er','KE as f9','SUo as f2','Vd as et','JFt as IS','XFt as IV']
@@ -25,9 +29,17 @@ for(const binding of bindings) assert(s.includes(binding),'Missing game export '
 const view=source('loadout-view-')
 assert(view.includes('E.map(')&&view.includes('Q.map('))
 const get=r=>assertMatch(s.match(r))
-function assertMatch(m){assert(m);return m[1]}
+function assertMatch(m){assert(m,'Game code changed. Check the matching build before using this test.');return m[1]}
 const ctx=vm.createContext({})
-const core=vm.runInContext(latest ? `
+const core=vm.runInContext(build27524100 ? `
+const Txe=${get(/Txe=(\[.*?\]),AX=/)},xC=${get(/const xC=(\[.*?\]),KAn=/)},
+T5=${get(/const T5=(\[.*?\]),a5=/)},pu=${get(/,pu=(\[.*?\]);pu.map/)},
+rifle=${get(/WAn=\{rifle:(\{.*?\}),smg:/)},wln=new Map,My={},swe=(x,a,b)=>Math.max(a,Math.min(x,b)),
+AX=${get(/,AX=(e=>Txe\[.*?\]),GAn=/)}
+${get(/(function rVo\(.*?\})const iVo/)}
+${get(/(function jGe\(.*?\})const xF/)}
+;({eq:Txe,er:T5,f9:xC,f2:rVo,et:pu,eT:{rifle},mY:AX,SHe:jGe})
+` : latest ? `
 const k5e=${get(/k5e=(\[.*?\]),xY=/)},VE=${get(/const VE=(\[.*?\]),b4n=/)},
 K_=${get(/const K_=(\[.*?\]),A_=/)},Yd=${get(/,Yd=(\[.*?\]);Yd.map/)},
 rifle=${get(/p4n=\{rifle:(\{.*?\}),smg:/)},Htn=new Map,Qg={},aye=(x,a,b)=>Math.max(a,Math.min(x,b)),
@@ -53,19 +65,30 @@ ${get(/(function SHe\(.*?\})const \$N/)}
 ;({eq:l5e,er:j_,f9:WE,f2:JCo,et:Kd,eT:{rifle},mY,SHe})
 `,ctx,{timeout:1000})
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
-core.IV=Number(get(latest ? /eHt=(\d+),/ : current ? /XFt=(\d+),/ : /CFt=(\d+),/))
-core.IS=latest ? vm.runInNewContext(get(/(function nHt\(.*?\})const nYa/)+';nHt',
+core.IV=Number(get(build27524100 ? /Qqt=(\d+),/ : latest ? /eHt=(\d+),/ : current ? /XFt=(\d+),/ : /CFt=(\d+),/))
+core.IS=build27524100 ? vm.runInNewContext('const '+get(/(E2e=[.\d]+,Xqt=[.\d]+,P9e=[.\d]+),RBs=/)+';'+
+  get(/(function eKt\(.*?\})const Elr/)+';eKt',{cde:false,Sp:()=>1})
+  : latest ? vm.runInNewContext(get(/(function nHt\(.*?\})const nYa/)+';nHt',
   {Bie:false,JFt:.2,Uge:.6,Yp:()=>1,pEe:.1})
   : current ? vm.runInNewContext(get(/(function JFt\(.*?\})const qVa/)+';JFt',
   {Fie:false,ZFt:.2,Cge:.6,Yp:()=>1,uEe:.1})
   : vm.runInNewContext(get(/(function IFt\(.*?\})const wVa/ )+';IFt',
   {Lie:false,LFt:.2,Mge:.6,Kp:()=>1,XRe:.1})
-core.oK={}
+core.oK={absorb:null}
 let sightMultiplier
 core.K9=fn=>{sightMultiplier=fn}
 let hooks
 const api={registerSystem(h){hooks=h},log:console.log}
-install(api,core,T)
+const live=build27524100
+  ? {eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,Jn:core.IV,Jk:core.IS,
+    oM:core.oK,KD:core.K9,fr:()=>{},Jm:()=>0}
+  : {...core,fq:()=>{},IU:()=>0}
+assert.throws(()=>equipment({...live,oK:null,oM:null},core.eT),/combat and sight/)
+const selected=equipment(live,core.eT)
+assert.throws(()=>install(api,selected,{}),/model and thermal/)
+assert.equal(hooks,undefined)
+assert.equal(sightMultiplier,undefined)
+install(api,selected,T)
 assert.throws(()=>install(api,core,T))
 const rifle=core.eT.rifle
 const u={side:'friendly',weaponKey:'rifle',w:rifle,gunMk:3,armour:4}
@@ -96,10 +119,11 @@ restored.armour=1
 hooks.update({squad:[restored]})
 assert.equal(restored.zones,undefined)
 const combat=source('combat-system-')
-const purchase=vm.runInNewContext(getFromCombat()+';H',{
+const purchase=vm.runInNewContext(getFromCombat()+(build27524100?';P':';H'),{
   h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,C:()=>null,I:null,i:key=>key
 })
 function getFromCombat(){
+  if(build27524100)return assertMatch(combat.match(/(function H\(e,t,s\)\{if\(!e\?\.ship.*?function P\(e,t,s\).*?\})Pe\("combat.refit"/))
   return assertMatch(combat.match(/(function P\(e,t,s\).*?function H\(e,t,s\).*?\})He\("combat.refit"/))
 }
 const campaign={ship:{supply:150,hub:{ready:false}}}
@@ -209,7 +233,8 @@ Object.assign(team,{time:10,enemies:targets,nav:{los:(x,z,tx)=>tx>0},atmos:{dark
 hooks.update(team)
 assert.equal(jumper.nvg,true)
 assert(!Object.keys(jumper).includes('nvg'))
-assert.deepEqual(hooks.sight(team),[[0,0,44*.8,true,'nvg']])
+const nightRange=44*(build27524100 ? .92 : .8)
+assert.deepEqual(hooks.sight(team),[[0,0,nightRange,true,'nvg']])
 assert.deepEqual(targets.map(t=>t.revealedUntil),[10.5,undefined,undefined,undefined,undefined])
 jumper.boarded=true
 team.time=11
@@ -297,7 +322,7 @@ console.log('Passed thermal glow filtering, shared spotting, fading, cleanup and
     return dots.map(d=>d[0])
   }
   hooks.update(mission,0)
-  assert.deepEqual(hooks.sight(mission).map(row=>row[2]),[44,44,44*.8])
+  assert.deepEqual(hooks.sight(mission).map(row=>row[2]),[44,44,nightRange])
   assert.equal(sightMultiplier(mission,first)*core.IS(mission,true),1)
   assert.equal(sightMultiplier(mission,older),1)
   assert.equal(sightMultiplier(mission,unit(12,{armour:7})),1)
@@ -398,7 +423,9 @@ hooks.update(team)
 for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
 const parts=source('loadout-parts-')
 assert(parts.includes('[o.weapon,o.mk,o.armour,'))
-const draw=vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
+const draw=build27524100
+  ? vm.runInNewContext(parts.slice(parts.indexOf('function H(o,t,s='),parts.indexOf('const X=(o,t,s)'))+';H',{S:{w:64,h:100},O:()=>null,L:{},U:{}})
+  : vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
 const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
 const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
   for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
@@ -454,9 +481,15 @@ console.log('Passed both leg attachments, removal and full preview coverage')
 }
 console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
 
-assert(s.includes('Xn as oK,') && combat.includes('absorb:le'))
+assert(s.includes(build27524100?'Qn as oM,':'Xn as oK,') && combat.includes('absorb:le'))
 assert.equal(core.er[6].hp,175)
-const vanilla=vm.runInContext(latest ? `
+const vanilla=vm.runInContext(build27524100 ? `
+const Wl=class {},VAn=e=>e.side==="friendly"&&!e.civilian,
+PAn=${get(/PAn=(\{head:4,.*?\}),FAn/)}
+Math.random=()=>.999
+${get(/(const MQs=\.6,SQs=.*?),OQs=/)};
+${get(/(const GGe=3.5;function UQs.*?const XAn=\{body:.6\})/)}
+;UQs` : latest ? `
 const tc=class {}, w4n=e=>e.side==="friendly"&&!e.civilian
 Math.random=()=>.999
 ${get(/(const DBs=.*?),XBs=/)};
@@ -599,17 +632,52 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   const read=path=>JSON.parse(fs.readFileSync(new URL('./local.deeprefit/'+path,import.meta.url)))
   const tables=Object.fromEntries(read('data/weapons.json').map(t=>[t.table,t.add]))
   const registry=read('registry.json')
+  const manifest=read('mod.json')
+  assert.equal(manifest.id,'local.deeprefit')
+  assert.equal(manifest.seedMode,'pool')
+  assert.deepEqual(Object.keys(tables).sort(),['GUNS','WDEF','WINFO'])
+  const script=fs.readFileSync(new URL('./local.deeprefit/main.js',import.meta.url),'utf8')
+  assert.doesNotMatch(script,/Math\.random\s*\(|Date\.now\s*\(|performance\.now\s*\(/)
+  if(build27524100){
+    const hooksList=assertMatch(source('caps-').match(/new Set\("([^"]+)"\.split/)).split(' ')
+    const tablesSource=source('live-tables-'), apiSource=source('api-')
+    assert.equal(manifest.api,2)
+    assert.equal(manifest.requires.api,2)
+    for(const cap of manifest.requires.caps){
+      const [kind,key]=cap.split(':')
+      if(kind==='hook') assert(hooksList.includes(key) && typeof hooks[key]==='function',cap)
+      else if(kind==='table') assert(tablesSource.includes('i("'+key+'",'),cap)
+      else assert(kind==='api' && apiSource.includes(key) && script.includes('api.'+key+'('),cap)
+    }
+    for(const key of Object.keys(hooks).filter(k=>typeof hooks[k]==='function')){
+      assert(manifest.requires.caps.includes('hook:'+key),key)
+    }
+    console.log('Passed API 2 requirements, game hooks and seed safety checks')
+  }
   const weapons = {
     plasmaRifle: {mag:30, cost:200, damage:[70,77,84,91,98]},
     railgun: {mag:4, cost:350, damage:[250,275,300,325,350]},
     minigun: {mag:180, cost:300, damage:[45,49.5,54,58.5,63]},
     heavySniper: {mag:6, cost:250, damage:[200,220,240,260,280]}
   }
+  const keys=Object.keys(weapons).map(name=>manifest.id+':'+name).sort()
+  for(const rows of Object.values(tables)) assert.deepEqual(Object.keys(rows).sort(),keys)
+  assert.equal(registry.length,keys.length)
   for(const [name,{mag,cost,damage}] of Object.entries(weapons)){
     const key='local.deeprefit:'+name
     const gun=core.eT[key]=tables.WDEF[key]
     const recipe=read('props/'+name+'.json')
     assert.equal(recipe.id,gun.prop)
+    assert(recipe.id.startsWith(manifest.id+':'))
+    assert(Object.keys(recipe.tiles).length<=16 && recipe.parts.length<=400)
+    assert.deepEqual(recipe.origin,[0,0])
+    for(const point of [recipe.hand.grip,recipe.hand.fore,recipe.hand.muzzle]){
+      assert(point.length===3 && point.every(n=>Number.isFinite(n)&&Math.abs(n)<=200))
+    }
+    for(const p of recipe.parts){
+      assert(Object.values(p).every(n=>typeof n!=='number'||Math.abs(n)<=200))
+      if(p.seg!==undefined) assert(Number.isInteger(p.seg)&&p.seg>=3&&p.seg<=48)
+    }
     assert(registry.some(row=>row.id===recipe.id && !row.placeholder))
     assert.equal(recipe.hand.muzzle.length,3)
     assert(recipe.hand.grip[0]<recipe.hand.fore[0] && recipe.hand.fore[0]<recipe.hand.muzzle[0])
@@ -632,3 +700,21 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   }
 }
 console.log('Passed all four weapon prices, models, magazines and Mk I through V damage checks')
+// Run the installed build's lobby comparisons offline. A guest who skipped the
+// script can have identical files while missing the Mk IV/V and armor rules.
+if(build27524100){
+  const net=source('session-')
+  const start=net.indexOf('const Rr=s=>!!(s&&s.clientside&&s.assetsOnly)')
+  const end=net.indexOf('function ln(s,t){',start)
+  assert(start>=0 && end>start,'Check the game’s co-op comparison functions')
+  const lobby=vm.runInNewContext(net.slice(start,end)+';({match:Mf,describe:Fr,check:Of})')
+  const {id,version}=JSON.parse(fs.readFileSync(new URL('./local.deeprefit/mod.json',import.meta.url)))
+  const host=[{id,version,ran:true,hash:'same'},{id:'example.other',version:'1.0.0',ran:true}]
+  const guest=change=>[{...host[0],...change},host[1]]
+  assert(lobby.match(host,guest({})).ok && lobby.check(host,lobby.describe(guest({}))).ok)
+  assert(!lobby.match(host,guest({version:'0.7.6'})).ok)
+  assert(!lobby.match(host,guest({hash:'different'})).ok)
+  assert(!lobby.check(host,lobby.describe(guest({ran:false}))).ok)
+  assert(!lobby.check(host,lobby.describe(guest({}).reverse())).ok)
+  console.log('Passed offline co-op version, file hash, script status and load order checks')
+}

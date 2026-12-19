@@ -27,9 +27,17 @@ const atlas = {capacity:300, delay:5, rate:60, speed:1.4,
   thermal:100, radar:150, sweep:2}
 
 // 1. Loading the mod
-// Look up the files Dropnauts loaded at startup. The names change with
-// game updates and the game can clear its list of downloads before mods run.
+// The four guns are regular data patches. They load even if the player
+// declines the script. Read the game's finished table without editing it.
+//
+// Dropnauts has no public patch tables for extra marks, armor or hit zones.
+// These parts, the soldier models and the loadout screen use private game
+// code. Check them before changing gear so an update can't mix up save slots.
 export default async function setup(api) {
+  const guns = api.getTable('WEAPONS')
+  if (!guns?.rifle) throw Error('Beyond Mk III needs the Dropnauts WEAPONS table')
+  // Use the modules the game already loaded. The file names change with
+  // game updates and the game can clear its list of downloads before mods run.
   const files = [...document.querySelectorAll('link[rel="modulepreload"],script[type="module"][src]')].map(el=>el.href||el.src)
     .concat(performance.getEntriesByType('resource').map(r=>r.name))
   const asset = name => new URL('./assets/'+name, document.baseURI).href
@@ -42,15 +50,27 @@ export default async function setup(api) {
     .catch(()=>import(asset('boot-BvNZvVKJ.js')))
     .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
-  const guns=api.getTable?.('WEAPONS')??core.eT
-  // Combat and night vision are private hooks. Check them before adding gear.
-  const hooks=core.oM && 'absorb' in Object(core.oM) && core.Jn===44
-    ? {IV:core.Jn,IS:core.Jk,oK:core.oM,K9:core.KD,fq:core.fr,IU:core.Jm}
-    : core
-  if(typeof hooks.IS!=='function'||typeof hooks.K9!=='function'||
-     !Number.isFinite(hooks.IV)||!('absorb' in Object(hooks.oK)))
-    throw Error('Beyond Mk III cannot find compatible night vision and combat hooks')
-  install(api, {...core,...hooks,eT:guns}, await import(three || asset('three-DNGhLaq4.js')))
+  const models = await import(three || asset('three-DNGhLaq4.js'))
+  install(api, equipment(core,guns), models)
+}
+
+// Build 27524100 renamed the functions for combat, sight and the HUD.
+// Check the whole set together. A single short name can be reused for
+// an unrelated function in a later build.
+export function equipment(core,guns) {
+  const layouts = [
+    [core.Jn,core.Jk,core.oM,core.KD,core.fr,core.Jm],
+    [core.IV,core.IS,core.oK,core.K9,core.fq,core.IU]
+  ]
+  for (const [IV,IS,oK,K9,fq,IU] of layouts) {
+    if (IV !== 44 || ![IS,K9,fq,IU].every(fn=>typeof fn === 'function')) continue
+    const hit = oK && Object.getOwnPropertyDescriptor(oK,'absorb')
+    if (!hit?.writable || (hit.value !== null && typeof hit.value !== 'function')) continue
+    if (IS({atmos:{dark:0}}) !== 1 || !Number.isFinite(IS({atmos:{dark:1}},true))) continue
+    return {eq:core.eq,er:core.er,f9:core.f9,f2:core.f2,et:core.et,
+      eT:guns,IV,IS,oK,K9,fq,IU}
+  }
+  throw Error('Beyond Mk III cannot identify this build’s combat and sight functions. Armor and refits were not installed.')
 }
 
 // Give the game's short names readable ones. For example, eq becomes
@@ -62,10 +82,15 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // expect, so a saved number doesn't point to the wrong piece of gear.
   if (![marks,suits,zones,plates].every(Array.isArray) ||
       marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
-      suits.length !== 4 || suits[3].cost !== 32 || zones.length !== 4 ||
-      zones[3].torso !== 5 || typeof combine !== 'function' || !guns?.rifle ||
-      [marks,suits,zones].some(a => !Object.isExtensible(a))) {
-    throw Error('Beyond Mk III needs the original Dropnauts 0.1.0 equipment tables')
+      suits.length !== 4 || suits[3]?.cost !== 32 || zones.length !== 4 ||
+      zones[3]?.torso !== 5 || typeof combine !== 'function' || !guns?.rifle ||
+      !plates[0] || !plates[3]?.zones ||
+      [marks,suits,zones].some(a => !Object.isExtensible(a) ||
+        !Object.getOwnPropertyDescriptor(a,'length').writable)) {
+    throw Error('Beyond Mk III needs the original equipment slots. Check for a game update or another mod that adds armor or marks.')
+  }
+  if (!['a2','ac','v','J','B','K','w','C','e','F'].every(key=>typeof T?.[key] === 'function')) {
+    throw Error('Beyond Mk III cannot find the model and thermal drawing tools in this game build.')
   }
 
   // Section 9 builds the 3D armor. We call dress to put it on each wearer.
@@ -267,11 +292,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // soldier deciding whether to engage has a separate night penalty.
   // If goggles give 80% range, multiplying by 1 / 0.8 restores 100%.
   // The gun's maximum range hasn't changed.
-  if (typeof adjustSight === 'function') adjustSight((game,u)=>{
+  function nightSight(game,u) {
     if (!game?.atmos?.dark || u?.armour !== 7 || !active(u)) return 1
     const factor = visibility(game,true)
     return factor > 0 && factor < 1 ? Math.max(1,daylight(game)/factor) : 1
-  })
+  }
 
   // 4. Thermal spotting and radar
   // Each mission keeps a list of enemies the suits have spotted. Each entry
@@ -571,6 +596,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     hud, minimap,
     update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
     campaignUpdate(c, dt, game) { refresh(game) }})
+  adjustSight(nightSight)
 
   // 7. Upgrade prices and stats
   // Weapon costs are in supply per step. Going from Mk III to Mk V costs

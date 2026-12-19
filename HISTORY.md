@@ -28,5 +28,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.7.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.3) | [v0.7.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.3/local.deeprefit) | Linked Vanguard radar with powered radar and sentry drone masts, crewed friendly vehicles and drones. Each sensor scans 150 m every 2 seconds. |
 | [Beyond Mk III 0.7.4](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.4) | [v0.7.4](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.4/local.deeprefit) | Renamed Nightfall to RX-4 Specter and Vanguard to AX-7 Atlas. Existing loadouts carry over. |
 | [Beyond Mk III 0.7.5](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.5) | [v0.7.5](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.5/local.deeprefit) | Corrected base damage and increased supply costs for all four new weapons. |
+| [Beyond Mk III 0.7.6](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.6) | [v0.7.6](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.6/local.deeprefit) | Updated startup module detection and combat and sight hooks. |
 
-[SHA-256 checksums for all 20 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 21 ZIPs](SHA256SUMS.txt)

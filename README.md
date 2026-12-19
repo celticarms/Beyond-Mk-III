@@ -1,6 +1,14 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.6](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.6/Beyond-Mk-III-0.7.6.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.7.7](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.7/Beyond-Mk-III-0.7.7.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+
+## Compatibility
+
+Tested on Dropnauts build **27524100** with mod API 2. After updating, check **Allow code** in Mods and restart the game. A local copy takes priority over the Workshop version.
+
+Armor, sensors, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. The four weapons load from data files even when code is disabled.
+
+For co-op, match mod versions, files, load order and code permissions on every computer. The lobby checks were tested offline.
 
 ## Armor
 
@@ -41,7 +49,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.6.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.7.7.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 

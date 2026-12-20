@@ -1,15 +1,15 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.8.1](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.8.1/Beyond-Mk-III-0.8.1.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.8.2](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.8.2/Beyond-Mk-III-0.8.2.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
 
-## 0.8.1
+## 0.8.2
 
-- Restored armor, refits and Special Forces on Dropnauts build 27545097.
-- Fixed Mk IV and V weapons reverting to Mk III on pickup.
-- Corrected refit tiers and stats in Loadout and the soldier dossier.
-- Fixed co-op guest orders for Train and Stand down.
+- Added unit portraits for Bastion, Citadel, RX-4 Specter and AX-7 Atlas.
+- Crew cards and personnel files now show the equipped suit. Portraits update on Apply and revert when the suit is removed.
+
+![Bastion, Citadel, RX-4 Specter and AX-7 Atlas](docs/unit-cards.png)
 
 ## Special Forces
 
@@ -30,7 +30,7 @@ Normal equipment requirements still apply. Armor and refits need the Armoury and
 
 Tested on Dropnauts build **27545097** with mod API 2. After updating, check **Allow code** in Mods and restart the game. A local copy takes priority over the Workshop version.
 
-Armor, sensors, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, armor and extra refits require code.
+Armor, sensors, unit portraits, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, armor and extra refits require code.
 
 For co-op, match mod versions, files, load order and code permissions on every computer. Lobby checks and guest orders were tested offline with the game’s own order handling. Live multiplayer remains untested.
 
@@ -84,13 +84,13 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.8.1.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.8.2.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 
 ## Why does it need code execution?
 
-The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [Special Forces script](local.deeprefit/forces.js) manages the roster, kit previews and damage settings. [Weapon cards](local.deeprefit/cards.js) display the upgraded stats. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
+The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [Special Forces script](local.deeprefit/forces.js) manages the roster, kit previews and damage settings. [Weapon cards](local.deeprefit/cards.js) display the upgraded stats. [Unit portraits](local.deeprefit/portraits.js) follow each soldier’s equipped suit. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
 
 **Why are the comments so long?**
 
@@ -105,4 +105,5 @@ $game = "C:\Program Files (x86)\Steam\steamapps\common\Dropnauts\resources\app.a
 node test-deeprefit.mjs $game
 node test-cards.mjs $game
 node test-guest.mjs $game
+node test-portraits.mjs
 ```

@@ -17,6 +17,7 @@
 // pieces of each 3D weapon. The registry tells the game which model to use.
 import {specialForces} from './forces.js'
 import {installCards} from './cards.js'
+import {unitPortraits} from './portraits.js'
 
 // These are the names shown to the player. Numbers 6 and 7 stay the same
 // so saves made with the previous names still load the correct armor.
@@ -119,6 +120,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Section 9 builds the 3D armor. We call dress to put it on each wearer.
   const dress = battlefieldArmor(T)
+  const portraits = unitPortraits()
 
   // 2. Powered armor
   // Remember each wearer's normal bleeding and suppression rules so we
@@ -605,6 +607,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // protection, night vision and visible suit against their current gear.
   function refresh(game,dt=0) {
     if (game) activeGame = game
+    portraits(game)
     forces.sync(game?.campaign,game)
     bindCombat()
     bindPickup()
@@ -654,6 +657,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
     campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) {
       activeGame = game
+      portraits(game)
       forces.sync(game?.campaign,game)
       bindPickup()
     },
@@ -686,6 +690,12 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   if (typeof document !== 'undefined') {
     watchLoadout(combine,plates)
     installCards(guns,marks,api.getTable('WINFO'),() => activeGame)
+    // Paused games have no simulation tick after applying a loadout.
+    // Wait for the purchase to finish before reading the soldier's suit.
+    document.addEventListener('click',event=>{
+      const act=event.target.closest?.('[data-lo-act]')?.dataset.loAct
+      if (act==='apply' || act==='applyAll') setTimeout(()=>portraits(activeGame),0)
+    },true)
   }
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel, '+specterName+' and '+atlasName)
 }

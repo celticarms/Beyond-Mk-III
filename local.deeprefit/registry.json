@@ -3,9 +3,9 @@
     "id": "local.deeprefit:plasmaRifleModel",
     "name": "PR-8 Corona plasma rifle",
     "bbox": [
-      0.824,
-      0.207,
-      0.106
+      0.823,
+      0.2155,
+      0.12
     ],
     "worlds": [
       "units-friendly"
@@ -21,8 +21,8 @@
     "name": "RG-12 Lancer railgun",
     "bbox": [
       1.113,
-      0.235,
-      0.084
+      0.246,
+      0.096
     ],
     "worlds": [
       "units-friendly"
@@ -37,9 +37,9 @@
     "id": "local.deeprefit:minigunModel",
     "name": "MG-6 Tempest minigun",
     "bbox": [
-      0.965,
-      0.302,
-      0.225
+      0.963,
+      0.3035,
+      0.222
     ],
     "worlds": [
       "units-friendly"
@@ -54,9 +54,9 @@
     "id": "local.deeprefit:heavySniperModel",
     "name": "HS-14 Longwatch heavy sniper rifle",
     "bbox": [
-      1.294,
-      0.258,
-      0.082
+      1.293,
+      0.279,
+      0.086
     ],
     "worlds": [
       "units-friendly"

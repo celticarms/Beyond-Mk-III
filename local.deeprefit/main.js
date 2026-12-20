@@ -11,6 +11,7 @@
 // Section 7 lists the prices, weapon bonuses and armor ratings.
 // Sections 8 through 11 draw the thermal glow, suits and loadout portraits.
 // forces.js handles the Special Forces roster, equipment and damage options.
+// glow.js lights the visors, suit indicators and weapon details.
 //
 // In this file, u means one unit, t means a target and T holds the 3D tools.
 // The four new guns are in data/weapons.json. Look under props for the
@@ -18,6 +19,7 @@
 import {specialForces} from './forces.js'
 import {installCards} from './cards.js'
 import {unitPortraits} from './portraits.js'
+import {equipmentGlow} from './glow.js'
 
 // These are the names shown to the player. Numbers 6 and 7 stay the same
 // so saves made with the previous names still load the correct armor.
@@ -72,7 +74,19 @@ export default async function setup(api) {
     const path = loaded || asset(listed ? listed.slice('assets/'.length) : fallback)
     return (await import(path)).a
   }
-  install(api, equipment(core,guns), models, loadEditor)
+  // Read the same local recipes the game uses for all four weapons.
+  // A missing recipe should only cost us its glow, never the other gear.
+  const recipes=[]
+  if (api.url) for(const key of ['plasmaRifle','railgun','minigun','heavySniper']) {
+    try {
+      const response=await fetch(api.url+'props/'+key+'.json')
+      const recipe=await response.json()
+      if(recipe.id==='local.deeprefit:'+key+'Model') recipes.push(recipe)
+    } catch {
+      api.warn?.('Could not read the glow parts for '+key)
+    }
+  }
+  install(api, equipment(core,guns), models, loadEditor, recipes)
 }
 
 // Builds 27545097 and 27524100 renamed the combat, sight and HUD functions.
@@ -100,7 +114,7 @@ export function equipment(core,guns) {
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
-  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop, orders}, T, loadEditor) {
+  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop, orders}, T, loadEditor, recipes) {
   let activeGame
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
   // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
@@ -119,7 +133,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   }
 
   // Section 9 builds the 3D armor. We call dress to put it on each wearer.
-  const dress = battlefieldArmor(T)
+  const lights = equipmentGlow(T,recipes)
+  const dress = battlefieldArmor(T,lights)
   const portraits = unitPortraits()
 
   // 2. Powered armor
@@ -344,6 +359,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // The next scan will pick up enemies at their current positions.
   function reset(game) {
     clearContacts(game)
+    lights.watch(game?.scene)
     refresh(game)
   }
 
@@ -654,9 +670,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     variants = new WeakMap()
     if (game) refresh(game)
   })
-  api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
+  api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, sight,
+    aboard(game) { lights.watch(null); clearContacts(game) },
     campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) {
       activeGame = game
+      lights.watch(game?.scene)
       portraits(game)
       forces.sync(game?.campaign,game)
       bindPickup()
@@ -797,86 +815,9 @@ function heatSignatures(T) {
 // 9. The four suits on the battlefield
 // Build each suit the first time someone wears it. Each Dropnaut gets
 // separate moving pieces, but the squad shares the shapes and materials.
-function battlefieldArmor(T) {
+function battlefieldArmor(T,lights) {
   const worn = new WeakMap()
   const models = new Map()
-  function buildSpecter() {
-    // New pieces go on the upper body until we switch to the leg below.
-    const upper = new T.J(), leg = new T.J(), cube = new T.B(1,1,1)
-    upper.name = specterName+' upper'
-    leg.name = specterName+' leg'
-    let root = upper
-
-    // Pick the finishes for the metal plates, dark joints, silver visor,
-    // lights and orange markings.
-    const steel = color => new T.K({color,metalness:.25,roughness:.58})
-    const shell = steel(0x323f49), edge = steel(0x586977), seal = steel(0x141c25)
-    const glass = new T.K({color:0xd6e1e8,metalness:.32,roughness:.19,emissive:0x455463})
-    const glint = new T.w({color:0xf5fbff}), shine = new T.w({color:0xa0edff})
-    const stripe = steel(0xe69338)
-
-    // Each panel is a box. The first three numbers set its position.
-    // The next three set width, height and depth. The last two, when
-    // supplied, tilt the piece sideways and turn it left or right.
-    function panel(mat,x,y,z,w,h,d,roll=0,yaw=0) {
-      const part = new T.v(cube,mat)
-      part.position.set(x,y,z)
-      part.scale.set(w,h,d)
-      part.rotation.set(0,yaw,roll)
-      root.add(part)
-    }
-
-    // Build the helmet from the outside in, then add the silver visor,
-    // its reflection and the chin guard.
-    panel(shell,0,.714,0,.336,.22,.34)
-    panel(edge,0,.827,-.013,.265,.048,.29)
-    panel(seal,0,.677,.171,.31,.145,.054)
-    panel(shell,0,.755,.182,.35,.035,.073)
-    panel(glass,0,.692,.202,.19,.089,.016)
-    panel(glint,-.023,.724,.211,.127,.009,.004)
-    panel(new T.w({color:0x889dab}),0,.658,.211,.18,.017,.004)
-    panel(shell,0,.599,.17,.152,.069,.083)
-    panel(seal,0,.594,.214,.086,.02,.01)
-
-    // Start with the dark layer under the chest plates. Flipping the
-    // sign from -1 to 1 mirrors the helmet sides, chest and shoulders.
-    panel(seal,0,.32,.017,.46,.344,.318)
-    for (const sign of [-1,1]) {
-      panel(glass,sign*.118,.704,.194,.068,.061,.016,0,sign*.38)
-      panel(edge,sign*.171,.669,.008,.046,.122,.15)
-      panel(shell,sign*.115,.618,.171,.094,.06,.063,sign*.44)
-      panel(shell,sign*.11,.389,.182,.205,.177,.057,sign*.14)
-      panel(edge,sign*.269,.471,0,.14,.162,.269,-sign*.24)
-      panel(shell,sign*.281,.474,0,.139,.169,.246,-sign*.24)
-      panel(shell,sign*.115,.251,.183,.194,.072,.046)
-    }
-
-    // Add the single shoulder stripe, chest light, belt and buckle.
-    panel(stripe,-.281,.481,0,.041,.176,.252,.24)
-    panel(shine,.113,.418,.213,.073,.014,.008,.14)
-    panel(seal,0,.069,0,.438,.143,.311)
-    panel(edge,0,.091,.163,.124,.078,.032)
-
-    // Build one armored leg from hip to boot. The hip is the starting
-    // point, so a negative y places a piece below the hip.
-    root = leg
-    panel(seal,0,-.391,0,.183,.764,.195)
-    panel(shell,0,-.186,0,.196,.304,.227)
-    panel(edge,0,-.188,.115,.148,.236,.029)
-    panel(shell,0,-.198,.134,.121,.208,.014)
-
-    // Fit the knee guard and orange stripe below the thigh plates.
-    panel(edge,0,-.397,.046,.196,.141,.19)
-    panel(shell,0,-.397,.143,.151,.101,.041)
-    panel(stripe,0,-.372,.165,.074,.015,.009)
-
-    // Finish the shin plates, boot and toe cap.
-    panel(shell,0,-.596,0,.183,.245,.211)
-    panel(edge,0,-.578,.11,.139,.196,.035)
-    panel(seal,0,-.758,.043,.195,.128,.282)
-    panel(shell,0,-.748,.137,.192,.083,.122)
-    return {upper,leg}
-  }
 
   // The same Dropnaut can change suits without changing body parts.
   // Check both the suit number and the three attachment points.
@@ -896,7 +837,7 @@ function battlefieldArmor(T) {
     // Match the upper body's lean and attach each leg guard to the
     // corresponding leg so it follows the Dropnaut's stride.
     if (!upper || !T) return
-    if (!models.has(id)) models.set(id,id === 6 ? buildSpecter() : buildFieldArmor(T,id))
+    if (!models.has(id)) models.set(id,buildFieldArmor(T,id,lights))
     const model = models.get(id)
     const suit = model.upper.clone()
     suit.rotation.x = u.body.hunch || 0
@@ -952,18 +893,18 @@ function coverArms(T,u,suit,model) {
   }
 }
 
-// Bastion, Citadel and Atlas use the colors from their portraits.
+// All four suits use the colors from their portraits.
 // The measurements below are in meters. The front of the suit faces +z.
-function buildFieldArmor(T,id) {
+function buildFieldArmor(T,id,lights) {
   const heavy = id === 5
-  const name = id === 7 ? atlasName : heavy ? 'Citadel' : 'Bastion'
+  const name = id === 7 ? atlasName : id === 6 ? specterName : heavy ? 'Citadel' : 'Bastion'
   const {plate,rim,light,dark} = fieldColors(id)
   const metal = new T.K({vertexColors:true,metalness:.16,roughness:.62})
   const glass = new T.w({vertexColors:true})
 
   // A leg or torso can have dozens of panels. Join them into two pieces
   // for the game to draw, one for metal and one for the lit markings.
-  let solid = [], lit = []
+  let solid = [], lit = [], lamps = []
   function finish(part) {
     const group = new T.J()
     group.name = name+' '+part
@@ -980,17 +921,25 @@ function buildFieldArmor(T,id) {
       shape.computeVertexNormals()
       const mesh = new T.v(shape,material)
       mesh.receiveShadow = material === metal
+      // Build the soft edges once per body part. The game copies them
+      // with the plates when a soldier equips the suit.
+      if (material === glass) lights?.armor(mesh,id,part,lamps)
       group.add(mesh)
     }
     solid = []
     lit = []
+    lamps = []
     return group
   }
 
   // Each plate starts as a box. Cut trims the corners. Taper makes the
   // top narrower, giving helmets and shoulders a sloping outer edge.
   function panel(tint,x,y,z,width,height,depth,cut=0,taper=0,roll=0) {
-    const faces = tint === light || tint === '#ffaf36' || tint === '#ffe0a1' ? lit : solid
+    // The small orange bars on Specter are lights. Its wide shoulder
+    // stripe stays painted even though both use orange.
+    const illuminated = tint === light || tint === '#ff9e36'
+    if (illuminated) lamps.push({x,y,z,width,height,depth,roll,tint})
+    const faces = illuminated ? lit : solid
     const color = new T.C(tint)
     function ring(level,inset) {
       const w=width/2-inset, d=depth/2-inset
@@ -1002,46 +951,129 @@ function buildFieldArmor(T,id) {
       const c=Math.cos(roll), s=Math.sin(roll)
       return corners.map(([dx,dz])=>[x+dx*c-level*s,y+level*c+dx*s,z+dz])
     }
-    const bottom=ring(-height/2,0), top=ring(height/2,taper)
-    // Join the two outlines, then close the top and bottom.
+    // Trim only the large plates. Narrow strips keep their full width
+    // and stay visible when the camera zooms out.
+    const bevel=cut>=.014 ? Math.min(.012,cut*.43,height*.2,depth*.12,width*.12) : 0
+    const half=height/2
+    const outlines=bevel
+      ? [ring(-half,bevel),ring(-half+bevel,0),ring(half-bevel,taper),ring(half,taper+bevel)]
+      : [ring(-half,0),ring(half,taper)]
+    const bottom=outlines[0], top=outlines[outlines.length-1]
     for (let i=0;i<top.length;i++) {
       const j=(i+1)%top.length
-      faces.push([color,bottom[i],bottom[j],top[j]],[color,bottom[i],top[j],top[i]])
+      for (let n=1;n<outlines.length;n++) {
+        const a=outlines[n-1], b=outlines[n]
+        faces.push([color,a[i],a[j],b[j]],[color,a[i],b[j],b[i]])
+      }
       if (i>0 && j!==0) faces.push([color,top[0],top[i],top[j]],[color,bottom[0],bottom[j],bottom[i]])
     }
   }
 
-  if (id === 7) return buildAtlas(panel,finish)
+  // All four helmets share a neck joint. The outlines above it are different.
+  // A visor wraps around the cheeks. Its corners sit farther back than
+  // its center. The last number lifts the ends of the lower edge.
+  function visor(tint,w,low,high,z,sweep,lift=0) {
+    const color=new T.C(tint)
+    const faces = [light,'#ffaf36','#ffe0a1','#edf6fc','#bed4e4','#7894ae','#b76a1f'].includes(tint) ? lit : solid
+    const front=[], back=[]
+    for (const t of [-1,-.62,0,.62,1]) {
+      const x=t*w/2, bend=t*t
+      const depth=z-sweep*bend, bottom=low+lift*bend
+      front.push([[x,bottom,depth],[x,high,depth+.004]])
+      back.push([[x,bottom,depth-.035],[x,high,depth-.031]])
+    }
+    function quad(a,b,c,d) { faces.push([color,a,b,c],[color,a,c,d]) }
+    for (let i=0;i<4;i++) {
+      const [a,b]=front[i], [c,d]=front[i+1], [e,f]=back[i], [g,h]=back[i+1]
+      quad(a,c,d,b)
+      quad(e,f,h,g)
+      quad(b,d,h,f)
+      quad(a,e,g,c)
+      if (i===0) quad(a,b,f,e)
+      if (i===3) quad(c,g,h,d)
+    }
+  }
+  const specter=id===6, atlas=id===7
+  const inset=atlas ? '#334a3e' : heavy ? '#26354a' : specter ? '#26333f' : '#3a4036'
+  const helmetWidth=atlas ? .386 : heavy ? .382 : specter ? .342 : .356
+  panel(dark,0,.545,0,.29,.114,.274,.065)
+  panel(inset,0,.548,0,.321,.044,.306,.073,.009)
+  panel(dark,0,.679,0,helmetWidth,.225,.37,.068,.005)
 
-  // Bastion has a low, rounded crown and a recessed amber slit.
-  // Citadel's wider blue visor reaches the armored sides of the helmet.
-  const helmet = heavy ? .37 : .35
-  panel(dark,0,.661,.01,helmet,.195,.35,.048)
-  panel(plate,0,.781,0,helmet+.018,.122,.394,heavy ? .035 : .061,heavy ? .018 : .036)
-  panel(rim,0,.835,-.012,heavy ? .28 : .236,.042,.29,.034,.014)
-  panel(plate,0,.855,-.016,heavy ? .219 : .17,.013,.23,.022)
-  panel(rim,0,.736,.182,helmet,.027,.052,.016)
-  panel(dark,0,.686,.183,helmet-.016,.084,.041,.018)
-  panel(light,0,.689,.206,heavy ? .315 : .232,heavy ? .043 : .038,.014,.005)
-  panel(plate,0,.606,.163,.225,.079,.082,.021)
-  panel(dark,0,.615,.206,.125,.029,.012)
-  panel(plate,0,.675,-.155,helmet-.027,.11,.079,.024)
-  panel(rim,0,.695,-.196,heavy ? .216 : .144,.023,.01)
-  panel(dark,0,.538,0,.259,.11,.253,.055)
+  // The raised center rib runs over the top of the helmet. From the
+  // overhead view the broad Citadel stays square and Specter sweeps back.
+  panel(plate,0,.781,-.013,helmetWidth+.021,.133,.403,heavy ? .046 : .078,heavy ? .022 : .045)
+  panel(rim,0,.837,-.021,helmetWidth-.084,.037,.308,.049,.017)
+  panel(plate,0,.849,-.021,helmetWidth-.103,.03,.293,.044,.012)
+  if (atlas || specter) panel(inset,0,.861,-.023,atlas ? .095 : .046,.016,.274,.013,.003)
+  panel(plate,0,.659,-.139,helmetWidth-.021,.128,.131,.044,.009)
+  panel(inset,0,.659,-.203,.228,.052,.026,.009)
+  // The rear identification strip stays visible above the pack.
+  panel(light,0,.662,-.218,.135,.012,.009)
+
+  // The thin top edge of each lens catches the light. Specter has a
+  // continuous silver face shield and Atlas has a deep amber faceplate.
+  visor(dark,helmetWidth-.003,.599,.754,.215,.064,.049)
+  if (specter || atlas) {
+    visor(atlas ? '#b76a1f' : '#7894ae',helmetWidth-.03,.615,.739,.222,.061,.047)
+    visor(atlas ? '#ffaf36' : '#bed4e4',helmetWidth-.043,.643,.735,.228,.06,.042)
+    visor(atlas ? '#ffe0a1' : '#edf6fc',helmetWidth-.064,.704,.731,.233,.059,.01)
+    visor(inset,helmetWidth-.052,.575,.613,.208,.066,.029)
+    visor(plate,.217,.562,.598,.213,.044,.021)
+    panel(dark,0,.589,.214,.093,.012,.012)
+  } else {
+    visor(light,helmetWidth-(heavy ? .038 : .087),heavy ? .668 : .69,.731,.223,.052,heavy ? .011 : .006)
+    visor(heavy ? '#edf6fc' : '#ffe0a1',heavy ? .282 : .235,.72,.73,.229,.047)
+    visor(plate,helmetWidth-.062,.569,.649,.211,.063,.034)
+    panel(dark,0,.61,.215,.136,.058,.023,.01)
+    for (const x of [-.045,-.015,.015,.045]) panel(rim,x,.61,.229,.011,.039,.009)
+  }
+  visor(plate,helmetWidth+.011,.737,.781,.233,.062,.006)
+  visor(rim,helmetWidth-.018,.739,.75,.238,.057,.003)
+  for (const side of [-1,1]) {
+    // Side-mounted receivers, angled jaw guards and a recessed ear insert.
+    const x=side*helmetWidth/2
+    panel(inset,x,.68,-.027,.045,.147,.148,.016,.006)
+    panel(rim,x+side*.021,.682,-.025,.018,.09,.101,.007)
+    panel(dark,x+side*.03,.682,-.025,.01,.064,.064,.004)
+    panel(light,x+side*.035,.682,-.025,.006,.024,.044)
+    panel(plate,side*(helmetWidth/2-.046),.621,.129,.086,.068,.1,.019,.006,side*.53)
+    if (specter) panel(plate,side*.144,.766,.121,.078,.049,.148,.027,.009,side*.23)
+  }
+  if (atlas) return buildAtlas(panel,finish)
+  if (specter) return buildSpecter(panel,finish)
 
   // The gray chest insert sits between the two shoulder straps. Keep it
   // close to the body so the Dropnaut can still hold a rifle in front.
-  panel(plate,0,.332,.005,.468,.343,.336,.036)
+  panel(plate,0,.332,.005,.468,.343,.336,.044,.009)
+  panel(dark,0,.184,.113,.377,.09,.126,.025)
+  panel(plate,0,.181,.169,.339,.065,.061,.02,.007)
+  for (const s of [-1,1]) {
+    panel(plate,s*.193,.377,.155,.077,.228,.094,.018,.006,s*.18)
+    panel(rim,s*.162,.454,.186,.09,.021,.043,.007,0,s*.26)
+    panel(plate,s*.149,.102,.161,.126,.109,.07,.018,.006)
+  }
   panel(rim,0,.488,.151,.345,.027,.072,.012)
   panel(dark,0,.331,.17,.31,.241,.035,.012)
   // Leave the strip above the insert clear for the unit's own insignia.
-  panel('#80898b',0,.326,.19,.277,.181,.034,.012)
-  panel('#9ba4a6',0,.408,.208,.256,.013,.005)
+  panel(inset,0,.326,.19,.277,.181,.034,.016)
+  for (const side of [-1,1]) {
+    const slope=side*(heavy ? .075 : .157)
+    panel(heavy ? '#596c81' : '#747968',side*.067,.33,.201,.125,.147,.033,.014,.004,slope)
+    panel(rim,side*.067,.393,.218,.106,.012,.011,0,0,slope)
+    for (const y of [.291,.317]) panel(inset,side*.072,y,.218,.074,.01,.009,0,0,slope)
+  }
+  panel(dark,0,.358,.214,.054,.056,.018,.006)
+  panel(light,0,.363,.224,.036,.012,.007)
 
   // Wrap the back plate around the pack. Its top lip and signal strip
   // help identify the wearer from the usual overhead camera angle.
   panel(dark,0,.308,-.245,.372,.398,.203,.028)
   panel(plate,0,.317,-.259,.347,.36,.205,.031)
+  for (const s of [-1,1]) {
+    panel(rim,s*.14,.285,-.355,.029,.24,.035,.009)
+    panel(dark,s*.132,.427,-.355,.047,.07,.034,.011)
+  }
   panel(rim,0,.483,-.264,.356,.069,.215,.028,.012)
   panel(plate,0,.511,-.263,.284,.033,.159,.018)
   panel(light,0,.446,-.369,heavy ? .225 : .14,.02,.009)
@@ -1053,22 +1085,27 @@ function buildFieldArmor(T,id) {
   panel(rim,0,.09,.171,.128,.071,.025)
   panel(dark,0,.09,.186,.088,.036,.01)
 
-  // Mirror the cheek guards, straps and shoulder pads. Citadel has a
-  // second layer under its broad caps. Bastion's caps slope inwards.
+  // Citadel has a second layer under its broad caps.
+  // Bastion's caps slope inwards.
   for (const side of [-1,1]) {
-    panel(plate,side*helmet/2,.673,0,.031,.116,.164,.012)
-    panel(rim,side*(helmet/2+.017),.673,0,.012,.065,.084,.004)
     panel(rim,side*.177,.355,.177,.026,.236,.026,.006)
     panel(rim,side*.177,.364,-.16,.026,.227,.027,.006)
-    const x=side*(heavy ? .306 : .282), span=heavy ? .216 : .169
-    if (heavy) panel(plate,x,.392,.014,.206,.102,.247,.032)
-    panel(dark,x,.458,.012,span+.014,.159,.299,.038)
-    panel(plate,x,.49,.012,span,.174,.315,.033)
-    panel(rim,x,.571,.012,span+.006,.046,.322,.032,heavy ? .008 : .019)
-    panel(plate,x,.596,.012,span-.052,.028,.248,.023,.009)
-    panel(light,x,.473,.173,.082,.022,.012)
-    panel(light,x,.473,-.149,.082,.022,.012)
-    panel(light,x+side*(span/2+.009),.472,.012,.009,.021,.085)
+    const x=side*(heavy ? .304 : .281), span=heavy ? .212 : .171
+    const slope=-side*(heavy ? .115 : .32)
+    panel(dark,x,.435,.012,span+.013,.174,.276,.039,.013,slope)
+    if (heavy) {
+      panel(plate,x+side*.013,.389,.012,.218,.106,.305,.042,.01,slope)
+      panel(rim,x+side*.016,.364,.012,.216,.022,.294,.033,.004,slope)
+    }
+    panel(plate,x,.49,.012,span+.007,.192,.318,.046,.023,slope)
+    panel(rim,x-side*.012,.563,.012,span-.011,.059,.309,.04,.014,slope)
+    panel(plate,x-side*.016,.579,.012,span-.026,.053,.27,.038,.012,slope)
+    panel(dark,x,.482,.169,.126,.051,.026,.008,.002,slope)
+    panel(light,x,.482,.184,.079,.017,.011,0,0,slope)
+    panel(light,x,.47,-.145,.082,.018,.012,0,0,slope)
+    panel(rim,x+side*(span/2-.001),.444,.012,.027,.069,.128,.007,.002,slope)
+    panel(dark,x+side*(span/2+.012),.44,.012,.01,.045,.094,.004,0,slope)
+    panel(light,x+side*(span/2+.017),.439,.012,.008,.016,.062,0,0,slope)
   }
   const upper=finish('upper')
 
@@ -1077,36 +1114,71 @@ function buildFieldArmor(T,id) {
   const width=heavy ? .185 : .169
   panel(dark,0,-.403,-.006,width-.005,.713,.204,.02)
   panel(plate,0,-.211,.003,width,.292,.218,.024)
+  panel(inset,0,-.218,.111,width-.037,.17,.024,.009,.003)
+  panel(plate,0,-.209,.119,width-.056,.144,.023,.01,.004)
+  panel(rim,0,-.164,.132,width-.091,.014,.008)
   panel(rim,0,-.097,.005,width+.004,.031,.225,.021)
   panel(dark,0,-.397,.014,width+.011,.16,.266,.028)
   panel(rim,0,-.397,.127,width,.124,.066,.018)
   panel(plate,0,-.397,.159,width-.04,.081,.02,.007)
   panel(light,0,-.387,.172,.092,.019,.009)
   panel(plate,0,-.588,-.005,width-.009,.24,.212,.022)
-  panel(rim,0,-.58,.103,.055,.16,.026,.011)
+  panel(rim,0,-.58,.106,width-.049,.188,.055,.021,.008)
+  panel(plate,0,-.593,.129,width-.082,.165,.034,.012,.004)
   return {upper,leg:finish('leg')}
 }
 
-// Atlas has a short, swept brow, a gold lens, a split breastplate
-// and two blue power cells that are visible from the overhead camera.
+// Specter trades the large pack for a low sensor housing and a slim
+// collar. The orange band belongs only on the wearer's left shoulder.
+function buildSpecter(panel,finish) {
+  const {dark,plate,rim,light}=fieldColors(6)
+  const stripe='#e69338'
+  panel(dark,0,.318,.003,.46,.374,.337,.048,.008)
+  panel(rim,0,.488,-.01,.446,.058,.381,.065,.017)
+  panel(plate,0,.498,-.011,.422,.056,.358,.06,.015)
+  panel(plate,0,.318,-.217,.339,.361,.162,.039,.009)
+  panel(dark,0,.34,-.295,.226,.217,.036,.014)
+  for (const y of [.287,.325,.363]) panel(rim,0,y,-.316,.147,.016,.014)
+  panel(light,0,.409,-.316,.108,.012,.008)
+  for (const s of [-1,1]) {
+    panel(rim,s*.111,.385,.174,.205,.167,.079,.024,.011,s*.2)
+    panel(plate,s*.113,.378,.184,.206,.159,.078,.024,.01,s*.2)
+    panel(plate,s*.105,.238,.179,.192,.092,.055,.016,.006,s*.1)
+    panel(dark,s*.281,.428,0,.148,.172,.25,.043,.014,-s*.31)
+    panel(rim,s*.282,.475,0,.164,.172,.281,.038,.022,-s*.31)
+    panel(plate,s*.292,.47,.002,.155,.163,.291,.042,.023,-s*.31)
+    panel(dark,s*.348,.455,.004,.026,.063,.145,.009,0,-s*.31)
+    panel(light,s*.362,.45,.004,.007,.013,.071,0,0,-s*.31)
+    panel(light,s*.153,.488,.133,.045,.013,.028,.005)
+  }
+  panel(stripe,-.279,.49,.003,.04,.163,.294,.009,.003,.31)
+  panel(dark,0,.36,.225,.097,.042,.017,.006)
+  panel('#ff9e36',0,.36,.236,.067,.013,.01)
+  panel(dark,0,.079,0,.435,.186,.319,.04)
+  panel(rim,0,.104,.161,.128,.073,.038,.014)
+  panel(plate,0,.104,.177,.094,.048,.023,.009)
+  const upper=finish('upper')
+
+  // Start at the hip and work down. The knee and shin are separate
+  // layers so the indicator stays on the front when the leg swings.
+  panel(dark,0,-.393,0,.183,.766,.195,.031)
+  panel(plate,0,-.186,0,.193,.302,.229,.035,.009)
+  panel(rim,0,-.177,.113,.147,.214,.052,.019,.009)
+  panel(plate,0,-.187,.133,.122,.19,.034,.014,.006)
+  panel(rim,0,-.397,.046,.196,.146,.211,.036,.007)
+  panel(plate,0,-.397,.144,.151,.111,.066,.021,.008)
+  panel('#ff9e36',0,-.378,.178,.082,.016,.01)
+  panel(plate,0,-.596,0,.184,.248,.221,.031)
+  panel(rim,0,-.577,.103,.141,.191,.066,.022,.012)
+  panel(dark,0,-.758,.043,.196,.128,.282,.034)
+  panel(plate,0,-.748,.139,.194,.093,.126,.029,.013)
+  return {upper,leg:finish('leg')}
+}
+
+// Atlas has a split breastplate and two exposed power cells.
 function buildAtlas(panel,finish) {
   const {plate,rim,dark,light}=fieldColors(7)
-  const green='#334a3e', bronze='#b67323', bone='#d1d3b3'
-  // A dark pressure seal sits underneath the helmet and around the neck.
-  panel(dark,0,.545,0,.297,.118,.281,.06)
-  panel(dark,0,.685,.008,.37,.225,.368,.066)
-  panel(plate,0,.786,-.018,.392,.129,.411,.078,.04)
-  panel(rim,0,.844,-.024,.281,.028,.295,.046,.012)
-  panel(green,0,.857,-.027,.128,.019,.288,.017)
-  panel(plate,0,.757,.127,.368,.042,.203,.039,.011)
-  panel(rim,0,.742,.211,.26,.013,.039,.011)
-  panel(dark,0,.682,.154,.357,.132,.133,.04)
-  panel(bronze,0,.689,.195,.31,.082,.067,.03)
-  panel('#ffaf36',0,.697,.203,.292,.055,.062,.029)
-  panel('#ffe0a1',-.027,.719,.23,.167,.009,.011,.002)
-  panel(green,0,.606,.187,.154,.081,.077,.017)
-  for (const y of [.595,.618]) panel(dark,0,y,.227,.083,.011,.01)
-
+  const green='#334a3e', bone='#d1d3b3'
   // Layer smaller plates around the waist to leave room for the hips.
   panel(dark,0,.283,0,.487,.497,.364,.056)
   panel(green,0,.492,0,.52,.077,.389,.055,.02)
@@ -1155,6 +1227,7 @@ function buildAtlas(panel,finish) {
   panel(dark,0,-.133,0,.144,.29,.144,.04)
   panel(green,0,-.145,0,.166,.161,.166,.042)
   panel(plate,0,-.137,0,.176,.115,.176,.044,.008)
+  panel(plate,0,-.134,.075,.107,.146,.046,.018,.007)
   panel(rim,0,-.189,0,.173,.014,.173,.042)
   panel(dark,0,-.255,0,.15,.103,.15,.042,.012)
   const arm=finish('arm')
@@ -1164,6 +1237,7 @@ function buildAtlas(panel,finish) {
   panel(dark,0,-.123,0,.133,.269,.133,.039)
   panel(green,0,-.021,0,.158,.084,.158,.045,.012)
   panel(plate,0,-.131,0,.154,.154,.154,.041)
+  panel(plate,0,-.117,.069,.104,.163,.046,.017,.006)
   panel(rim,0,-.071,0,.165,.028,.165,.044,.003)
   panel(green,0,-.158,0,.16,.076,.16,.042,.003)
   panel(plate,0,-.164,0,.162,.038,.162,.043)
@@ -1298,6 +1372,7 @@ function watchLoadout(combine,plates) {
 // Bastion has bronze trim. Citadel has a wider blue visor and shoulder
 // guards. Keep the weapon and pouches that the game drew underneath.
 function fieldColors(suit) {
+  if (suit === 6) return {plate:'#323f49',rim:'#586977',light:'#a0edff',dark:'#141c25'}
   if (suit === 7) return {plate:'#607754',rim:'#9aa986',light:'#64e9ff',dark:'#162429'}
   return suit === 5
     ? {plate:'#374960',rim:'#7f94ab',light:'#7bd1ee',dark:'#1b252b'}

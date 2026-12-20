@@ -33,5 +33,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.8.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.0) | [v0.8.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.0/local.deeprefit) | Added Special Forces, four role-specific kits and Standard and Enhanced weapon damage settings. Fixed refits after a paused weapon swap. |
 | [Beyond Mk III 0.8.1](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.1) | [v0.8.1](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.1/local.deeprefit) | Restored compatibility with build 27545097. Fixed ground pickups, weapon cards and guest roster orders. |
 | [Beyond Mk III 0.8.2](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.2) | [v0.8.2](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.2/local.deeprefit) | Added portraits and armor labels that follow each soldier’s equipped suit. |
+| [Beyond Mk III 0.8.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.3) | [v0.8.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.3/local.deeprefit) | Reworked all four suits and weapons. Added glow to visors, suit lights and weapon components. |
 
-[SHA-256 checksums for all 25 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 26 ZIPs](SHA256SUMS.txt)

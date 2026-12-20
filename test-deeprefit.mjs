@@ -111,11 +111,57 @@ assert.equal(selected.orders,handlers)
 assert.throws(()=>install(api,selected,{}),/model and thermal/)
 assert.equal(hooks,undefined)
 assert.equal(core.callbacks.length,0)
-install(api,selected,T)
+const lightRecipes=['plasmaRifle','railgun','minigun','heavySniper'].map(key=>JSON.parse(fs.readFileSync('local.deeprefit/props/'+key+'.json')))
+install(api,selected,T,undefined,lightRecipes)
 assert.throws(()=>install(api,core,T))
 assert.equal(core.callbacks.length,1)
 const sightMultiplier=core.sightModifier
 console.log('Passed 27545097 equipment bindings, duplicate install and missing component checks')
+{
+  const scene=new T.aC()
+  const add=key=>{
+    const batch=new T.a5(new T.B(1,1,1),new T.K(),4)
+    batch.name='hands:local.deeprefit:'+key+'Model'
+    scene.add(batch)
+    return batch
+  }
+  const plasma=add('plasmaRifle')
+  const game={scene,squad:[]}
+  hooks.siteLoaded(game)
+  const rail=add('railgun')
+  hooks.liveRestore(game)
+  const tempest=add('minigun'), longwatch=add('heavySniper')
+  for (const [mesh,tint] of [[plasma,0x2affe2],[rail,0x57baff],[tempest,0xf8a52b],[longwatch,0xf09954]]) {
+    assert.equal(mesh.children.length,1)
+    const light=mesh.children[0]
+    assert.equal(light.material.uniforms.tint.value.getHex(),tint)
+    assert(light.isInstancedMesh && light.instanceMatrix===mesh.instanceMatrix)
+    assert(light.material.depthTest && !light.material.depthWrite)
+    assert.equal(light.material.blending,2)
+    const {position,edge,lamp,span,accent}=light.geometry.attributes
+    assert(position.count>100 && position.count===edge.count && edge.count===lamp.count)
+    for(const a of [position,edge,lamp,span,accent]) {
+      assert.equal(a.count,position.count)
+      assert(a.array.every(Number.isFinite))
+    }
+    const recipe=lightRecipes.find(r=>mesh.name==='hands:'+r.id)
+    const sources=recipe.parts.filter(p=>p.tile==='charge')
+    const litVertices=sources.reduce((sum,p)=>sum+(p.op==='box'?36:12*p.seg),0)
+    let surfaces=0
+    for(let i=0;i<lamp.count;i++) if(lamp.getY(i)===0) surfaces++
+    assert.equal(surfaces,litVertices)
+    for(const count of [3,0,1]) {mesh.count=count;assert.equal(light.count,count)}
+  }
+  for(const key of ['rifle','sidearm','sniper'])assert.equal(add(key).children.length,0)
+  scene.remove(plasma)
+  assert.equal(plasma.children.length,0)
+  scene.add(plasma)
+  assert.equal(plasma.children.length,1)
+  hooks.aboard(game)
+  assert.equal(rail.children.length+plasma.children.length+tempest.children.length+longwatch.children.length,0)
+  assert.equal(add('railgun').children.length,0)
+  console.log('Passed all weapon light surfaces, shared poses, holstering, exclusions and cleanup')
+}
 const rifle=core.eT.rifle
 const u={side:'friendly',weaponKey:'rifle',w:rifle,gunMk:3,armour:4}
 const enemy={...u,side:'hostile'}
@@ -206,7 +252,16 @@ assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','RX-4
 assert.deepEqual({...core.SHe(jumper)},{head:9,torso:10,arm:7,leg:8})
 assert.equal(upper.children.length,1)
 assert.equal(upper.children[0].name,'RX-4 Specter upper')
-assert.equal(upper.children[0].children[0].geometry.type,'BoxGeometry')
+// Specter now draws all its plates together and its visor separately.
+const specterMeshes=upper.children[0].children
+assert.equal(specterMeshes.length,2)
+for (const piece of specterMeshes) {
+  assert.equal(piece.geometry.type,'BufferGeometry')
+  const {position,normal,color}=piece.geometry.attributes
+  assert(position.count>36 && position.count===color.count)
+  assert(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite))
+}
+assert(specterMeshes[0].material.isMeshStandardMaterial && specterMeshes[1].material.isMeshBasicMaterial)
 jumper.body={upper:new T.J()}
 hooks.update(team)
 assert.equal(upper.children.length,0)
@@ -216,6 +271,31 @@ hooks.update(team)
 assert.equal(jumper.body.upper.children.length,0)
 assert.equal(jumper.zones,undefined)
 console.log('Passed Specter stats, mesh creation, body replacement and removal')
+{
+  const subject={side:'friendly',armour:4,body:{upper:new T.J()},maxHp:100,hp:100}
+  for(const [id,tint] of [[4,0xff9c32],[5,0x58d8ff],[6,0xb5e6ff],[7,0xff9018],[3,null]]) {
+    subject.armour=id
+    hooks.update({squad:[subject]})
+    const lights=[]
+    subject.body.upper.traverse(part=>{if(part.name==='Beyond Mk III upper glow')lights.push(part)})
+    assert.equal(lights.length,tint?1:0)
+    if(!tint)continue
+    const mat=lights[0].material
+    const {lamp,span,accent}=lights[0].geometry.attributes
+    // Include the visor, both ear lights, rear ID strip and pack.
+    assert.equal(lamp.count,({4:12,5:12,6:10,7:13})[id]*6)
+    assert.equal(lamp.getX(0),1)
+    for(let i=6;i<lamp.count;i++){
+      assert.equal(lamp.getX(i),0)
+      assert(lamp.getZ(i)<lamp.getZ(0))
+      assert(accent.getX(i)>0 && accent.getY(i)>0)
+    }
+    assert(span.array.every(Number.isFinite))
+    assert.equal(mat.uniforms.tint.value.getHex(),tint)
+    assert(mat.depthTest && !mat.depthWrite && mat.transparent)
+  }
+  console.log('Passed visor colors, gear swaps and removal')
+}
 
 // Changing outfits can reuse a soldier's body. Check that each change
 // replaces all three pieces, even when the game rebuilds just one leg.
@@ -476,7 +556,14 @@ hooks.update(team)
 hooks.update(team)
 for(const limb of Object.values(legs)) assert.equal(limb.children.length,1)
 assert.notEqual(legs.legL.children[0],legs.legR.children[0])
-assert.equal(legs.legL.children[0].children.length,11)
+const leftGreave=legs.legL.children[0], rightGreave=legs.legR.children[0]
+assert.equal(leftGreave.children.length,2)
+assert.equal(leftGreave.getObjectByName('Beyond Mk III leg glow').geometry.attributes.lamp.count,6)
+assert.equal(leftGreave.children[0].geometry,rightGreave.children[0].geometry)
+assert(leftGreave.children[0].geometry.attributes.position.count>11*36)
+legs.legL.rotation.x=.4
+const toe=new T.V(0,-.76,.15)
+assert(leftGreave.localToWorld(toe.clone()).distanceTo(rightGreave.localToWorld(toe.clone()))>.2)
 jumper.armour=1
 hooks.update(team)
 for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
@@ -596,6 +683,11 @@ console.log('Passed native damage, blast, bleed, suppression, HP and removal che
   // Move the elbow and the hand separately, as the game does while aiming.
   const guards=pilot.body.upper.getObjectByName('AX-7 Atlas sleeves')
   assert.equal(guards.children.length,4)
+  for(const glove of [guards.children[1],guards.children[3]]) {
+    const halo=glove.getObjectByName('Beyond Mk III gauntlet glow')
+    assert.equal(halo.geometry.attributes.lamp.count,12)
+    assert.equal(halo.parent.parent,glove)
+  }
   assert(guards.children.every(g=>!g.visible))
   pilot.anim={al:guards.children.map((_,i)=>{
     const pose=new T.J()

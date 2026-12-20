@@ -10,10 +10,12 @@
 // Sections 1 through 6 cover how the upgrades work in a mission.
 // Section 7 lists the prices, weapon bonuses and armor ratings.
 // Sections 8 through 11 draw the thermal glow, suits and loadout portraits.
+// forces.js handles the Special Forces roster, equipment and damage options.
 //
 // In this file, u means one unit, t means a target and T holds the 3D tools.
 // The four new guns are in data/weapons.json. Look under props for the
 // pieces of each 3D weapon. The registry tells the game which model to use.
+import {specialForces} from './forces.js'
 
 // These are the names shown to the player. Numbers 6 and 7 stay the same
 // so saves made with the previous names still load the correct armor.
@@ -51,7 +53,14 @@ export default async function setup(api) {
     .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
   const models = await import(three || asset('three-DNGhLaq4.js'))
-  install(api, equipment(core,guns), models)
+  // Load the game's own equipment editor only when the player needs it.
+  // Its filename is private to this build. A missing editor must not
+  // stop the rest of the mod from loading.
+  const loadEditor = async () => {
+    const path = find(/\/loadout-view-[\w-]+\.js(?:\?.*)?$/) || asset('loadout-view-CXT6gULd.js')
+    return (await import(path)).a
+  }
+  install(api, equipment(core,guns), models, loadEditor)
 }
 
 // Build 27524100 renamed the functions for combat, sight and the HUD.
@@ -76,7 +85,7 @@ export function equipment(core,guns) {
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
-  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop}, T) {
+  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop}, T, loadEditor) {
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
   // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
@@ -514,7 +523,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Keep the upgraded guns and a way back to the original gun so switching
   // tiers never adds a second bonus on top of the first.
-  const variants = new WeakMap()
+  let variants = new WeakMap()
   const originals = new WeakMap()
 
   // Remember the squad's previous body armor ratings for section 6.
@@ -554,6 +563,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // When a loadout changes, check each friendly Dropnaut's weapon,
   // protection, night vision and visible suit against their current gear.
   function refresh(game,dt=0) {
+    forces.sync(game?.campaign)
     bindCombat()
     for (const u of game?.squad || []) {
       if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
@@ -592,10 +602,17 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Tell Dropnauts when to run each part. Check gear in the campaign and
   // in missions, run scans during missions and clear glows back on the ship.
+  const forces = specialForces(api, guns, suits, loadEditor, refit, game => {
+    // Rebuild Mk IV/V from the new base damage. Keep the old gun references
+    // until every existing soldier has switched to the new version.
+    variants = new WeakMap()
+    if (game) refresh(game)
+  })
   api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
+    campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) { forces.sync(game?.campaign) },
     hud, minimap,
     update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
-    campaignUpdate(c, dt, game) { refresh(game) }})
+    campaignUpdate(c, dt, game) { forces.sync(c); refresh(game) }})
   adjustSight(nightSight)
 
   // 7. Upgrade prices and stats

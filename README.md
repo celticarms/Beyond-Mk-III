@@ -1,12 +1,29 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.7.7](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.7.7/Beyond-Mk-III-0.7.7.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.8.0](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.8.0/Beyond-Mk-III-0.8.0.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+
+Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
+
+## Special Forces
+
+Research **Combat Training** and build a **Training Hall**. Select **Train** beside an available soldier aboard the ship. Training is immediate and costs no extra supply. The roster uses existing soldiers and keeps their roles, injuries and party assignments.
+
+| Kit | Armor | Weapon | Roles |
+| --- | --- | --- | --- |
+| Assault | RX-4 Specter | Corona | All six roles |
+| Anti-armor | AX-7 Atlas | Lancer | Rifleman, engineer, gunner, recon |
+| Support | AX-7 Atlas | Tempest | Gunner |
+| Overwatch | RX-4 Specter | Longwatch | Recon |
+
+A kit opens a preview in the game's loadout editor. Check the total, including refits, before selecting **Apply**. Closing the preview spends nothing. **Stand down** returns an operator to the regular roster with their equipment intact.
+
+Normal equipment requirements still apply. Armor and refits need the Armoury and Fabrication Workshop. Corona and Lancer also need Energy Weapons research.
 
 ## Compatibility
 
 Tested on Dropnauts build **27524100** with mod API 2. After updating, check **Allow code** in Mods and restart the game. A local copy takes priority over the Workshop version.
 
-Armor, sensors, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. The four weapons load from data files even when code is disabled.
+Armor, sensors, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, armor and extra refits require code.
 
 For co-op, match mod versions, files, load order and code permissions on every computer. The lobby checks were tested offline.
 
@@ -29,14 +46,25 @@ Thermals require line of sight. Detected enemies glow orange with a blue edge.
 
 ## Primary weapons
 
-| Weapon | Supply | Base damage | Mk V damage | Magazine | Roles |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| PR-8 Corona plasma rifle | 200 | 70 | 98 | 30 | All six roles |
-| RG-12 Lancer railgun | 350 | 250 | 350 | 4 | Gunner, engineer, recon, rifleman |
-| MG-6 Tempest minigun | 300 | 45 | 63 | 180 | Gunner |
-| HS-14 Longwatch heavy sniper rifle | 250 | 200 | 280 | 6 | Recon |
+New campaigns start on **Standard**. Saves made before 0.8.0 keep **Enhanced**, the 0.7.7 values. You can switch at any time. The choice applies to all four weapons across the campaign, including weapons already equipped.
+
+| Weapon | Standard | Standard Mk V | Enhanced | Enhanced Mk V | Supply |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PR-8 Corona | 50 | 70 | 70 | 98 | 200 |
+| RG-12 Lancer | 150 | 210 | 250 | 350 | 350 |
+| MG-6 Tempest | 24 | 33.6 | 45 | 63 | 300 |
+| HS-14 Longwatch | 145 | 203 | 200 | 280 | 250 |
+
+Values are damage per round before armor. The Tempest fires much faster than the vanilla heavy machine gun, so Standard reduces its per-round damage further. Both modes keep the same prices, magazine sizes and reload times. The Corona still uses 30-round cells with six spares.
 
 The plasma rifle and railgun require Energy Weapons research.
+
+| Weapon | Rounds per magazine | Roles |
+| --- | ---: | --- |
+| Corona | 30 | All six roles |
+| Lancer | 4 | Gunner, engineer, recon, rifleman |
+| Tempest | 180 | Gunner |
+| Longwatch | 6 | Recon |
 
 ## Firearm refits
 
@@ -49,13 +77,13 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.7.7.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.8.0.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, allow code execution and restart Dropnauts. Enable only one copy if you also subscribe on Steam.
 
 ## Why does it need code execution?
 
-The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
+The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [Special Forces script](local.deeprefit/forces.js) manages the roster, kit previews and damage settings. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
 
 **Why are the comments so long?**
 

@@ -78,7 +78,23 @@ core.oK={absorb:null}
 let sightMultiplier
 core.K9=fn=>{sightMultiplier=fn}
 let hooks
-const api={registerSystem(h){hooks=h},log:console.log}
+const orders={},fields={},catalog={},cards={}
+const api={registerSystem(h){hooks=h},log:console.log,
+  getTable:name=>name==='GUNS'?catalog:cards,
+  registerOrder(name,fn){return orders[name]=fn},
+  registerCampaignField(name,init){
+    const key='mod:local.deeprefit:'+name
+    fields[key]=init
+    return key
+  },
+  patchTable({table,patch}){
+    assert.equal(table,'WDEF')
+    for(const [key,values] of Object.entries(patch)){
+      assert(key.startsWith('local.deeprefit:'))
+      assert.deepEqual(Object.keys(values),['dmg'])
+      Object.assign(core.eT[key],values)
+    }
+  }}
 const live=build27524100
   ? {eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,Jn:core.IV,Jk:core.IS,
     oM:core.oK,KD:core.K9,fr:()=>{},Jm:()=>0}
@@ -636,8 +652,10 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   assert.equal(manifest.id,'local.deeprefit')
   assert.equal(manifest.seedMode,'pool')
   assert.deepEqual(Object.keys(tables).sort(),['GUNS','WDEF','WINFO'])
-  const script=fs.readFileSync(new URL('./local.deeprefit/main.js',import.meta.url),'utf8')
+  const script=['main.js','forces.js'].map(file=>fs.readFileSync(new URL('./local.deeprefit/'+file,import.meta.url),'utf8')).join('\n')
   assert.doesNotMatch(script,/Math\.random\s*\(|Date\.now\s*\(|performance\.now\s*\(/)
+  Object.assign(catalog,tables.GUNS)
+  Object.assign(cards,tables.WINFO)
   if(build27524100){
     const hooksList=assertMatch(source('caps-').match(/new Set\("([^"]+)"\.split/)).split(' ')
     const tablesSource=source('live-tables-'), apiSource=source('api-')
@@ -700,6 +718,82 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   }
 }
 console.log('Passed all four weapon prices, models, magazines and Mk I through V damage checks')
+{
+  const key='mod:local.deeprefit:forces'
+  const fresh=()=>{
+    const c={ship:{supply:3000,hub:{slots:{}}}}
+    c[key]=fields[key](c)
+    return c
+  }
+  const names=['plasmaRifle','railgun','minigun','heavySniper']
+  const squad=names.map((name,i)=>{
+    const weaponKey='local.deeprefit:'+name
+    return {id:i+1,side:'friendly',name:'A < B & "test"',role:'recon',weaponKey,w:core.eT[weaponKey],
+      gunMk:4,extracted:true,armour:1,ammo:{rounds:3,mags:2}}
+  })
+  const campaign=fresh(), game={campaign,squad,medbay:[]}
+  const check=(mode,damage)=>{
+    assert.equal(game.campaign[key].mode,mode)
+    for(const mark of [4,3,0,4]){
+      for(const u of squad) u.gunMk=mark
+      hooks.update(game,.2)
+      squad.forEach((u,i)=>{
+        assert.equal(core.eT[u.weaponKey].dmg,damage[i])
+        const expected=damage[i]*[1,1.1,1.2,1.3,1.4][mark]
+        assert(Math.abs(u.w.dmg*core.mY(u).dmg-expected)<1e-6)
+        assert.deepEqual(u.ammo,{rounds:3,mags:2})
+      })
+    }
+    assert.equal(game.campaign.ship.supply,3000)
+  }
+  const standard=[50,150,24,145],enhanced=[70,250,45,200]
+  hooks.init(game)
+  check('standard',standard)
+  for(let i=0;i<3;i++){
+    assert.equal(orders.forces(game,'balance','enhanced'),null)
+    check('enhanced',enhanced)
+    assert.equal(orders.forces(game,'balance','standard'),null)
+    check('standard',standard)
+  }
+  assert(orders.forces(game,'balance','invalid'))
+  assert.equal(campaign[key].mode,'standard')
+  assert(orders.forces(game,'train',1))
+  campaign.ship.hub.slots.test={state:'built',type:'training'}
+  game.medbay.push(squad[0])
+  assert(orders.forces(game,'train',1))
+  game.medbay.length=0
+  for(const flag of ['dead','away','civilian','isVehicle','downed','transit']){
+    squad[0][flag]=true
+    assert(orders.forces(game,'train',1))
+    delete squad[0][flag]
+  }
+  squad[0].extracted=false
+  assert(orders.forces(game,'train',1))
+  squad[0].extracted=true
+  assert(orders.forces(game,'train',777))
+  for(let i=0;i<2;i++) assert.equal(orders.forces(game,'train',1),null)
+  assert.deepEqual(campaign[key].roster,[1])
+  const tab=hooks.shipTabs(game)[0]
+  assert.equal(tab.group,'personnel')
+  assert(tab.html().includes('A &lt; B &amp; &quot;test&quot;'))
+  assert(tab.html().includes('data-bm-kit="railgun"'))
+  assert(!tab.html().includes('data-bm-kit="minigun"'))
+  const saved=JSON.parse(JSON.stringify(campaign))
+  game.campaign=fresh()
+  hooks.campaignLoaded(game.campaign)
+  check('enhanced',enhanced)
+  assert.deepEqual(game.campaign[key].roster,[])
+  game.campaign=saved
+  hooks.campaignLoaded(saved)
+  check('standard',standard)
+  assert.deepEqual(saved[key].roster,[1])
+  assert.equal(orders.forces(game,'return',1),null)
+  assert.deepEqual(saved[key].roster,[])
+  assert.equal(squad[0].weaponKey,'local.deeprefit:plasmaRifle')
+  orders.forces(game,'balance','enhanced')
+  check('enhanced',enhanced)
+  console.log('Passed new and old campaigns, damage toggles, roster eligibility, kit roles and save isolation')
+}
 // Run the installed build's lobby comparisons offline. A guest who skipped the
 // script can have identical files while missing the Mk IV/V and armor rules.
 if(build27524100){

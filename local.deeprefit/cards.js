@@ -1,4 +1,4 @@
-// Dropnauts 27545097 still caps its weapon cards at Mk III. These functions
+// Dropnauts 27554675 still caps its weapon cards at Mk III. These functions
 // correct the text in the loadout and dossier. They never change the soldier,
 // a weapon, a saved mark or the amount of damage a shot does.
 export function installCards(guns, marks, info, getGame) {

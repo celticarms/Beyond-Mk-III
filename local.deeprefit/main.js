@@ -50,13 +50,29 @@ export default async function setup(api) {
   const find = pattern => files.find(url=>pattern.test(url) && url.startsWith(asset('')))
   const boot = find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
   const three = find(/\/three-[\w-]+\.js(?:\?.*)?$/)
-  // On builds that don't list the startup file, try the current release
-  // and then the earlier releases that supported Specter.
-  const core = boot ? await import(boot) : await import(asset('boot-6XlmGVVQ.js'))
-    .catch(()=>import(asset('boot-C3iwc6_q.js')))
-    .catch(()=>import(asset('boot-BvNZvVKJ.js')))
-    .catch(()=>import(asset('boot-Ic72MHNm.js')))
-    .catch(()=>import(asset('boot-DDGX5QbZ.js')))
+  // With an empty download list, try the boot files we have tested.
+  // Remember which one loaded. Two versions can have the same combat
+  // functions while using different files for the loadout editor.
+  const known = [
+    ['boot-Bz8EROwG.js', 'loadout-view-UCFFAuNX.js'], // 27554675
+    ['boot-6XlmGVVQ.js', 'loadout-view-BDkklfkG.js'], // 27545097
+    ['boot-C3iwc6_q.js', 'loadout-view-CXT6gULd.js'],
+    ['boot-BvNZvVKJ.js'], ['boot-Ic72MHNm.js'], ['boot-DDGX5QbZ.js']
+  ]
+  let core, editorFile
+  if (boot) {
+    core = await import(boot)
+    editorFile = known.find(([name])=>new URL(boot).pathname.endsWith('/'+name))?.[1]
+  } else {
+    for (const [name,editor] of known) {
+      try {
+        core = await import(asset(name))
+        editorFile = editor
+        break
+      } catch { /* This build may use one of the earlier file names. */ }
+    }
+    if (!core) throw Error('Beyond Mk III could not load the game equipment module. Check the game build.')
+  }
   const models = await import(three || asset('three-DNGhLaq4.js'))
   // Load the game's own equipment editor only when the player needs it.
   // The first kit can be opened before the editor has been downloaded.
@@ -69,8 +85,7 @@ export default async function setup(api) {
       const parts = JSON.parse(document.getElementById('lazy-parts')?.textContent || '[]')
       listed = parts.find(p => typeof p === 'string' && /^assets\/loadout-view-[\w-]+\.js$/.test(p))
     } catch { /* Older game versions can use the matching filename below. */ }
-    const fallback = boot?.includes('boot-6XlmGVVQ.js') || core.JE === 44
-      ? 'loadout-view-BDkklfkG.js' : 'loadout-view-CXT6gULd.js'
+    const fallback = editorFile || 'loadout-view-CXT6gULd.js'
     const path = loaded || asset(listed ? listed.slice('assets/'.length) : fallback)
     return (await import(path)).a
   }
@@ -89,7 +104,7 @@ export default async function setup(api) {
   install(api, equipment(core,guns), models, loadEditor, recipes)
 }
 
-// Builds 27545097 and 27524100 renamed the combat, sight and HUD functions.
+// Game updates can rename the combat, sight and HUD functions.
 // Check the whole set together. A single short name can be reused for
 // an unrelated function in a later build.
 export function equipment(core,guns) {
@@ -105,7 +120,7 @@ export function equipment(core,guns) {
     if (IS({atmos:{dark:0}}) !== 1 || !Number.isFinite(IS({atmos:{dark:1}},true))) continue
     return {eq:core.eq,er:core.er,f9:core.f9,f2:core.f2,et:core.et,
       eT:guns,IV,IS,oK,K9,fq,IU,
-      // On build 27545097, e9 holds the game's soldier orders.
+      // On builds 27554675 and 27545097, e9 holds the game's soldier orders.
       orders:core.JE === 44 && typeof core.a17?.takeGear === 'function' ? core.e9 : null}
   }
   throw Error('Beyond Mk III cannot identify this build’s combat and sight functions. Armor and refits were not installed.')

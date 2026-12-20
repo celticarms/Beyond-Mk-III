@@ -1,7 +1,7 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "api": 2,
   "seedMode": "pool",
   "requires": {

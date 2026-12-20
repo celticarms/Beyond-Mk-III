@@ -31,5 +31,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.7.6](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.6) | [v0.7.6](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.6/local.deeprefit) | Updated startup module detection and combat and sight hooks. |
 | [Beyond Mk III 0.7.7](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.7.7) | [v0.7.7](https://github.com/celticarms/Beyond-Mk-III/tree/v0.7.7/local.deeprefit) | Declared mod API 2 requirements and added compatibility checks for armor, combat, sight and models. |
 | [Beyond Mk III 0.8.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.0) | [v0.8.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.0/local.deeprefit) | Added Special Forces, four role-specific kits and Standard and Enhanced weapon damage settings. Fixed refits after a paused weapon swap. |
+| [Beyond Mk III 0.8.1](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.1) | [v0.8.1](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.1/local.deeprefit) | Restored compatibility with build 27545097. Fixed ground pickups, weapon cards and guest roster orders. |
 
-[SHA-256 checksums for all 23 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 24 ZIPs](SHA256SUMS.txt)

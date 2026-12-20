@@ -36,11 +36,20 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
   const issue = api.getTable('GUNS')
   const info = api.getTable('WINFO')
 
+  // A guest sends a short list of soldier IDs and status flags. It leaves
+  // out the soldier's side and the medbay. Keep the full game from our
+  // own game hooks so the host can check the actual soldier on arrival.
+  let activeGame
+  function sync(c, game) {
+    if (c && game?.campaign === c) activeGame = game
+    applyDamage(c)
+  }
+
   // WDEF feeds the combat table and the equipment cards. Change only the
   // four damage numbers. Switching modes never reloads a gun or charges
   // supply, and leaves the original game weapons alone.
   let applied = 'enhanced'
-  function sync(c, game) {
+  function applyDamage(c, game) {
     const mode = c?.[key]?.mode
     if (!modes.includes(mode) || mode === applied) return
     const patch = {}
@@ -58,15 +67,20 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
 
   // Send orders through the host in multiplayer. Validate the ID and current
   // ship status again on receipt in case the soldier has since deployed.
-  const order = api.registerOrder('forces', (game,action,value) => {
+  const order = api.registerOrder('forces', (caller,action,value) => {
+    const game = activeGame
     const c = game?.campaign, state = c?.[key]
-    if (!state) return 'Campaign unavailable'
+    if (!state || caller?.campaign !== c) return 'Campaign unavailable'
     if (action === 'balance') {
       if (!modes.includes(value)) return 'Unknown damage option'
       state.mode = value
-      sync(c,game)
+      applyDamage(c,game)
       return null
     }
+    // Only accept a selection that was in the caller's squad. Recheck
+    // eligibility using the host's current roster and medical records.
+    if (!Number.isSafeInteger(value) || !Array.isArray(caller.squad) ||
+        !caller.squad.some(s => s?.id === value)) return 'Soldier unavailable'
     const u = members(game).find(s => s.id === value)
     if (!u || ready(game,u)) return 'Soldier unavailable'
     if (action === 'train') {

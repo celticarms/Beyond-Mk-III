@@ -16,6 +16,7 @@
 // The four new guns are in data/weapons.json. Look under props for the
 // pieces of each 3D weapon. The registry tells the game which model to use.
 import {specialForces} from './forces.js'
+import {installCards} from './cards.js'
 
 // These are the names shown to the player. Numbers 6 and 7 stay the same
 // so saves made with the previous names still load the correct armor.
@@ -48,26 +49,37 @@ export default async function setup(api) {
   const three = find(/\/three-[\w-]+\.js(?:\?.*)?$/)
   // On builds that don't list the startup file, try the current release
   // and then the earlier releases that supported Specter.
-  const core = boot ? await import(boot) : await import(asset('boot-C3iwc6_q.js'))
+  const core = boot ? await import(boot) : await import(asset('boot-6XlmGVVQ.js'))
+    .catch(()=>import(asset('boot-C3iwc6_q.js')))
     .catch(()=>import(asset('boot-BvNZvVKJ.js')))
     .catch(()=>import(asset('boot-Ic72MHNm.js')))
     .catch(()=>import(asset('boot-DDGX5QbZ.js')))
   const models = await import(three || asset('three-DNGhLaq4.js'))
   // Load the game's own equipment editor only when the player needs it.
-  // Its filename is private to this build. A missing editor must not
-  // stop the rest of the mod from loading.
+  // The first kit can be opened before the editor has been downloaded.
+  // Look up its filename in the game's list of modules available on demand.
+  // Use only a matching filename in this game's own assets directory.
   const loadEditor = async () => {
-    const path = find(/\/loadout-view-[\w-]+\.js(?:\?.*)?$/) || asset('loadout-view-CXT6gULd.js')
+    const loaded = find(/\/loadout-view-[\w-]+\.js(?:\?.*)?$/)
+    let listed
+    try {
+      const parts = JSON.parse(document.getElementById('lazy-parts')?.textContent || '[]')
+      listed = parts.find(p => typeof p === 'string' && /^assets\/loadout-view-[\w-]+\.js$/.test(p))
+    } catch { /* Older game versions can use the matching filename below. */ }
+    const fallback = boot?.includes('boot-6XlmGVVQ.js') || core.JE === 44
+      ? 'loadout-view-BDkklfkG.js' : 'loadout-view-CXT6gULd.js'
+    const path = loaded || asset(listed ? listed.slice('assets/'.length) : fallback)
     return (await import(path)).a
   }
   install(api, equipment(core,guns), models, loadEditor)
 }
 
-// Build 27524100 renamed the functions for combat, sight and the HUD.
+// Builds 27545097 and 27524100 renamed the combat, sight and HUD functions.
 // Check the whole set together. A single short name can be reused for
 // an unrelated function in a later build.
 export function equipment(core,guns) {
   const layouts = [
+    [core.JE,core.JB,core.oS,core.KU,core.fu,core.JD],
     [core.Jn,core.Jk,core.oM,core.KD,core.fr,core.Jm],
     [core.IV,core.IS,core.oK,core.K9,core.fq,core.IU]
   ]
@@ -77,7 +89,9 @@ export function equipment(core,guns) {
     if (!hit?.writable || (hit.value !== null && typeof hit.value !== 'function')) continue
     if (IS({atmos:{dark:0}}) !== 1 || !Number.isFinite(IS({atmos:{dark:1}},true))) continue
     return {eq:core.eq,er:core.er,f9:core.f9,f2:core.f2,et:core.et,
-      eT:guns,IV,IS,oK,K9,fq,IU}
+      eT:guns,IV,IS,oK,K9,fq,IU,
+      // On build 27545097, e9 holds the game's soldier orders.
+      orders:core.JE === 44 && typeof core.a17?.takeGear === 'function' ? core.e9 : null}
   }
   throw Error('Beyond Mk III cannot identify this build’s combat and sight functions. Armor and refits were not installed.')
 }
@@ -85,7 +99,8 @@ export function equipment(core,guns) {
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
-  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop}, T, loadEditor) {
+  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop, orders}, T, loadEditor) {
+  let activeGame
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
   // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
@@ -559,12 +574,40 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     u.w = cache.get(mark)
   }
 
+  // Ground weapons keep the correct mark until the game's pickup order
+  // limits it to Mk III. Let the game handle movement, the swap and ammo.
+  // Only restore the higher mark after that exact weapon leaves the ground.
+  // The game can replace its order handlers when a new mission starts.
+  const pickupHandlers = new WeakSet()
+  function bindPickup() {
+    const take = orders?.takeGear
+    if (typeof take !== 'function' || pickupHandlers.has(take) ||
+        !Object.getOwnPropertyDescriptor(orders,'takeGear')?.writable) return
+    function takeGear(u,dt,game) {
+      const order = u?.order, item = order?.q
+      const tracked = order?.type === 'takeGear' && (item?.mk === 3 || item?.mk === 4) &&
+        u.side === 'friendly' && !u.isVehicle && !u.civilian && !u.dead &&
+        game?.squad?.includes(u) && game.__gear?.includes(item)
+      const result = take.apply(this,arguments)
+      if (tracked && !u.order && !game.__gear?.includes(item) &&
+          u.weaponKey === item.key && u.gunMk === 2 && u.w === guns[item.key]) {
+        u.gunMk = item.mk
+        refit(u)
+      }
+      return result
+    }
+    pickupHandlers.add(takeGear)
+    orders.takeGear = takeGear
+  }
+
   // 6. Keeping the squad's gear up to date
   // When a loadout changes, check each friendly Dropnaut's weapon,
   // protection, night vision and visible suit against their current gear.
   function refresh(game,dt=0) {
-    forces.sync(game?.campaign)
+    if (game) activeGame = game
+    forces.sync(game?.campaign,game)
     bindCombat()
+    bindPickup()
     for (const u of game?.squad || []) {
       if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
       refit(u)
@@ -609,7 +652,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     if (game) refresh(game)
   })
   api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, aboard:clearContacts, sight,
-    campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) { forces.sync(game?.campaign) },
+    campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) {
+      activeGame = game
+      forces.sync(game?.campaign,game)
+      bindPickup()
+    },
     hud, minimap,
     update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
     campaignUpdate(c, dt, game) { forces.sync(c); refresh(game) }})
@@ -636,7 +683,10 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
              {head:12, torso:14, arm:10, leg:11})
 
   // Use the same armor and plate calculation for the viewer and combat.
-  if (typeof document !== 'undefined') watchLoadout(combine,plates)
+  if (typeof document !== 'undefined') {
+    watchLoadout(combine,plates)
+    installCards(guns,marks,api.getTable('WINFO'),() => activeGame)
+  }
   api.log('Beyond Mk III loaded: Mk IV, Mk V, Bastion, Citadel, '+specterName+' and '+atlasName)
 }
 

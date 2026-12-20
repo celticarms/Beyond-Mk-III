@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {equipment,install} from './local.deeprefit/main.js'
-if (!process.argv[2]) throw Error('Pass the path to your Dropnauts resources/app.asar file. See README.md for an example.')
+import setup, {equipment,install} from './local.deeprefit/main.js'
+if (!process.argv[2]) throw Error('Pass the path to Dropnauts resources/app.asar as shown in README.md')
 const b=fs.readFileSync(process.argv[2])
 const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
 const entries=h.files.dist.files.assets.files
@@ -14,69 +14,33 @@ function source(prefix){
 const s=source('boot-')
 // The game changes its private names between builds. Extract the functions
 // from the installed game so changes to the actual math fail these tests.
-const build27524100=!!entries['boot-C3iwc6_q.js']
-const latest=!!entries['boot-BvNZvVKJ.js']
-const current=!!entries['boot-Ic72MHNm.js']
-const bindings=build27524100
-  ? ['ln as eT','Txe as eq','T5 as er','xC as f9','rVo as f2','pu as et','eKt as Jk','Qqt as Jn',
-    'Qn as oM','k8n as KD','$l as fr','s1r as Jm','AX as hR','UQs as p2']
-  : latest
-  ? ['on as eT','k5e as eq','K_ as er','VE as f9','LUo as f2','Yd as et','nHt as IS','eHt as IV']
-  : current
-  ? ['on as eT','w5e as eq','K_ as er','KE as f9','SUo as f2','Vd as et','JFt as IS','XFt as IV']
-  : ['on as eT','l5e as eq','j_ as er','WE as f9','JCo as f2','Kd as et','IFt as IS','CFt as IV']
-for(const binding of bindings) assert(s.includes(binding),'Missing game export '+binding)
+assert(entries['boot-6XlmGVVQ.js'],'This test runner targets Dropnauts build 27545097')
+const bindings=['cn as eT','F3e as eq','N5 as er','XC as f9','GQo as f2','ku as et',
+ 'BYt as JB','FYt as JE','es as oS','P$n as KU','Bl as fu','c5r as JD',
+ 'mJ as hU','Nso as p8','bKe as pm']
+const exportsByName=s.slice(s.lastIndexOf('export{')+7).split('}')[0].split(',')
+for(const binding of bindings) assert(exportsByName.includes(binding),'Missing game export '+binding)
 const view=source('loadout-view-')
 assert(view.includes('E.map(')&&view.includes('Q.map('))
 const get=r=>assertMatch(s.match(r))
 function assertMatch(m){assert(m,'Game code changed. Check the matching build before using this test.');return m[1]}
 const ctx=vm.createContext({})
-const core=vm.runInContext(build27524100 ? `
-const Txe=${get(/Txe=(\[.*?\]),AX=/)},xC=${get(/const xC=(\[.*?\]),KAn=/)},
-T5=${get(/const T5=(\[.*?\]),a5=/)},pu=${get(/,pu=(\[.*?\]);pu.map/)},
-rifle=${get(/WAn=\{rifle:(\{.*?\}),smg:/)},wln=new Map,My={},swe=(x,a,b)=>Math.max(a,Math.min(x,b)),
-AX=${get(/,AX=(e=>Txe\[.*?\]),GAn=/)}
-${get(/(function rVo\(.*?\})const iVo/)}
-${get(/(function jGe\(.*?\})const xF/)}
-;({eq:Txe,er:T5,f9:xC,f2:rVo,et:pu,eT:{rifle},mY:AX,SHe:jGe})
-` : latest ? `
-const k5e=${get(/k5e=(\[.*?\]),xY=/)},VE=${get(/const VE=(\[.*?\]),b4n=/)},
-K_=${get(/const K_=(\[.*?\]),A_=/)},Yd=${get(/,Yd=(\[.*?\]);Yd.map/)},
-rifle=${get(/p4n=\{rifle:(\{.*?\}),smg:/)},Htn=new Map,Qg={},aye=(x,a,b)=>Math.max(a,Math.min(x,b)),
-xY=${get(/,xY=(e=>k5e\[.*?\]),g4n=/)}
-${get(/(function LUo\(.*?\})const CUo/)}
-${get(/(function HHe\(.*?\})const CN/)}
-;({eq:k5e,er:K_,f9:VE,f2:LUo,et:Yd,eT:{rifle},mY:xY,SHe:HHe})
-` : current ? `
-const w5e=${get(/w5e=(\[.*?\]),kY=/)},KE=${get(/const KE=(\[.*?\]),f4n=/)},
-K_=${get(/const K_=(\[.*?\]),A_=/)},Vd=${get(/,Vd=(\[.*?\]);Vd.map/)},
-rifle=${get(/l4n=\{rifle:(\{.*?\}),smg:/)},Utn=new Map,Qg={},oye=(x,a,b)=>Math.max(a,Math.min(x,b)),
-kY=${get(/,kY=(e=>w5e\[.*?\]),d4n=/)}
-${get(/(function SUo\(.*?\})const TUo/)}
-${get(/(function PHe\(.*?\})const LN/)}
-;({eq:w5e,er:K_,f9:KE,f2:SUo,et:Vd,eT:{rifle},mY:kY,SHe:PHe})
-` : `
-const l5e=${get(/l5e=(\[.*?\]),mY=/)},WE=${get(/const WE=(\[.*?\]),Z6n=/)},
-j_=${get(/const j_=(\[.*?\]),T_=/)},Kd=${get(/,Kd=(\[.*?\]);Kd.map/)},
-rifle=${get(/q6n=\{rifle:(\{.*?\}),smg:/)},btn=new Map,Yg={},Vge=(x,a,b)=>Math.max(a,Math.min(x,b)),
-mY=${get(/,mY=(e=>l5e\[.*?\]),V6n=/)}
-${get(/(function JCo\(.*?\})const eUo/)}
-${get(/(function SHe\(.*?\})const \$N/)}
-;({eq:l5e,er:j_,f9:WE,f2:JCo,et:Kd,eT:{rifle},mY,SHe})
-`,ctx,{timeout:1000})
+const core=vm.runInContext(`
+const F3e=${get(/F3e=(\[.*?\]),mJ=/)},XC=${get(/const XC=(\[.*?\]),dEn=/)},
+N5=${get(/const N5=(\[.*?\]),y5=/)},ku=${get(/,ku=(\[.*?\]);ku.map/)},
+rifle=${get(/rEn=\{rifle:(\{.*?\}),smg:/)},bun=new Map,Ly={},
+d_e=${get(/,d_e=(\(e,t,n\)=>Math.max\(t,Math.min\(n,e\)\)),Kv=/)},
+mJ=${get(/,mJ=(e=>F3e\[.*?\]),lEn=/)}
+${get(/(function GQo\(.*?\})const qQo/)}
+${get(/(function bKe\(.*?\})const nH/)}
+${get(/(const es=\{on:!1,frame:0,fire:null,absorb:null,.*?\}),mae=/)}
+${get(/(const eye=\[\],HKs=\.35;function P\$n\(.*?\}function BKs\(.*?\})function kx/)}
+;({eq:F3e,er:N5,f9:XC,f2:GQo,et:ku,eT:{rifle},mY:mJ,SHe:bKe,
+   oK:es,K9:P$n,callbacks:eye,sightModifier:BKs})`,ctx,{timeout:1000})
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
-core.IV=Number(get(build27524100 ? /Qqt=(\d+),/ : latest ? /eHt=(\d+),/ : current ? /XFt=(\d+),/ : /CFt=(\d+),/))
-core.IS=build27524100 ? vm.runInNewContext('const '+get(/(E2e=[.\d]+,Xqt=[.\d]+,P9e=[.\d]+),RBs=/)+';'+
-  get(/(function eKt\(.*?\})const Elr/)+';eKt',{cde:false,Sp:()=>1})
-  : latest ? vm.runInNewContext(get(/(function nHt\(.*?\})const nYa/)+';nHt',
-  {Bie:false,JFt:.2,Uge:.6,Yp:()=>1,pEe:.1})
-  : current ? vm.runInNewContext(get(/(function JFt\(.*?\})const qVa/)+';JFt',
-  {Fie:false,ZFt:.2,Cge:.6,Yp:()=>1,uEe:.1})
-  : vm.runInNewContext(get(/(function IFt\(.*?\})const wVa/ )+';IFt',
-  {Lie:false,LFt:.2,Mge:.6,Kp:()=>1,XRe:.1})
-core.oK={absorb:null}
-let sightMultiplier
-core.K9=fn=>{sightMultiplier=fn}
+core.IV=Number(get(/FYt=(\d+),/))
+core.IS=vm.runInNewContext('const '+get(/(Pwe=[.\d]+,PYt=[.\d]+,fIe=[.\d]+),CKs=/)+';'+
+  get(/(function BYt\(.*?\})const I0r/)+';BYt',{pue:false,Oh:()=>1})
 let hooks
 const orders={},fields={},catalog={},cards={}
 const api={registerSystem(h){hooks=h},log:console.log,
@@ -95,17 +59,63 @@ const api={registerSystem(h){hooks=h},log:console.log,
       Object.assign(core.eT[key],values)
     }
   }}
-const live=build27524100
-  ? {eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,Jn:core.IV,Jk:core.IS,
-    oM:core.oK,KD:core.K9,fr:()=>{},Jm:()=>0}
-  : {...core,fq:()=>{},IU:()=>0}
-assert.throws(()=>equipment({...live,oK:null,oM:null},core.eT),/combat and sight/)
-const selected=equipment(live,core.eT)
+const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JE:core.IV,JB:core.IS,
+  oS:core.oK,KU:core.K9,fu:()=>{},JD:()=>0}
+assert.throws(()=>equipment({...live,oS:null},core.eT),/combat and sight/)
+assert.throws(()=>equipment({...live,JE:43},core.eT),/combat and sight/)
+assert(exportsByName.includes('wh as e9') && exportsByName.includes('$br as a17'))
+const handlers={}
+const selected=equipment({...live,e9:handlers,a17:{takeGear(){}}},core.eT)
+assert.equal(selected.orders,handlers)
+// Test the URL selection in the production setup function. Route its imports
+// to an in-memory module map, so this test never reads a user profile or
+// downloads anything. The file list comes from the installed build.
+{
+  const index=h.files.dist.files['index.html']
+  const offset=8+b.readUInt32LE(4)+Number(index.offset)
+  const html=b.toString('utf8',offset,offset+index.size)
+  const listed=assertMatch(html.match(/id="lazy-parts">([\s\S]*?)<\/script>/))
+  const url=name=>new URL('assets/'+name,'file:///dist/index.html').href
+  const editorFile=Object.keys(entries).find(k=>k.startsWith('loadout-view-')&&k.endsWith('.js'))
+  assert(JSON.parse(listed).includes('assets/'+editorFile))
+  assert(view.includes('openLoadout:') && view.includes('loadoutOpen:') && view.includes('act:'))
+  assert.match(view,/export\{\w+ as a,/)
+  const editor={}
+  const bootUrl=url('boot-6XlmGVVQ.js'), threeURL=url('three-DNGhLaq4.js')
+  const editorURL=url(editorFile)
+  const modules=new Map([[bootUrl,live],[threeURL,T],[editorURL,{a:editor}]])
+  // First open via lazy-parts, previously loaded editor, and empty preload cache.
+  for(const [cached,parts] of [[[bootUrl,threeURL],listed],[[bootUrl,threeURL,editorURL],'[]'],[[],'[]']]){
+    let openEditor
+    const loaded=[]
+    const environment={
+      document:{baseURI:'file:///dist/index.html',querySelectorAll:()=>[],
+        getElementById:id=>id==='lazy-parts'?{textContent:parts}:null},
+      performance:{getEntriesByType:()=>cached.map(name=>({name}))},
+      URL,equipment,
+      loadModule:async path=>{loaded.push(path);assert(modules.has(path),path);return modules.get(path)},
+      install(api,bindings,three,loadEditor){
+        assert.equal(bindings.oK,core.oK)
+        assert.equal(three,T)
+        openEditor=loadEditor
+      }
+    }
+    const start=vm.runInNewContext('('+setup.toString().replaceAll('import(','loadModule(')+')',environment)
+    await start({getTable:name=>name==='WEAPONS'?core.eT:null})
+    assert.deepEqual(loaded,[bootUrl,threeURL])
+    assert.equal(await openEditor(),editor)
+    assert.deepEqual(loaded,[bootUrl,threeURL,editorURL])
+  }
+  console.log('Passed startup and editor module selection for first open, cached assets and empty cache')
+}
 assert.throws(()=>install(api,selected,{}),/model and thermal/)
 assert.equal(hooks,undefined)
-assert.equal(sightMultiplier,undefined)
+assert.equal(core.callbacks.length,0)
 install(api,selected,T)
 assert.throws(()=>install(api,core,T))
+assert.equal(core.callbacks.length,1)
+const sightMultiplier=core.sightModifier
+console.log('Passed 27545097 equipment bindings, duplicate install and missing component checks')
 const rifle=core.eT.rifle
 const u={side:'friendly',weaponKey:'rifle',w:rifle,gunMk:3,armour:4}
 const enemy={...u,side:'hostile'}
@@ -127,6 +137,42 @@ hooks.update(game)
 assert.equal(u.w.dmg,5)
 assert.equal(core.SHe(u).leg,4)
 console.log('Passed damage, recoil, zone protection, plates, downgrade, sidearm and enemy isolation')
+// Run the game's own ground pickup, including its work timer, swap and
+// ammo refill. The test replaces only graphics, messages and pathfinding.
+{
+  const native=vm.runInNewContext(
+    get(/(function kue\(.*?\})const Lmr=/)+'\n'+
+    get(/(function xRo\(.*?function UYn\(.*?\})function MRo/)+
+    ';xRo',{cn:core.eT,ezt(){},p(){},YEt(){},Fw(){},ZEt(){}})
+  for(const mk of [0,1,2,3,4]){
+    const item={key:'rifle',mk,x:0,z:0}
+    const pick={side:'friendly',pos:{x:0,z:0},weaponKey:'old',gunMk:1,fireMode:'single',
+      ensureAmmo(){this.ammo={mags:4}},order:{type:'takeGear',q:item,work:0}}
+    const scene={squad:[pick],__gear:[item],alert(){}}
+    handlers.takeGear=native
+    hooks.siteLoaded(scene)
+    const handler=handlers.takeGear
+    hooks.update(scene,0)
+    assert.equal(handler,handlers.takeGear)
+    handler(pick,.5,scene)
+    assert.equal(pick.weaponKey,'old')
+    assert.equal(pick.gunMk,1)
+    handler(pick,.45,scene)
+    assert.equal(scene.__gear.length,0)
+    assert.equal(pick.gunMk,mk)
+    assert.equal(pick.ammo.mags,4)
+    assert(Math.abs(pick.w.dmg*core.mY(pick).dmg-rifle.dmg*core.eq[mk].dmg)<1e-7)
+    pick.order={type:'takeGear',q:{...item,mk:4},work:0}
+    handler(pick,1,scene)
+    assert.equal(pick.gunMk,mk,'missing item must not upgrade the gun')
+    pick.side='hostile'
+    scene.__gear.push(item)
+    pick.order={type:'takeGear',q:item,work:0}
+    handler(pick,1,scene)
+    assert.equal(pick.gunMk,Math.min(2,mk))
+  }
+  console.log('Passed native Mk I to V pickup, missing items, ammo and enemy isolation')
+}
 assert(!Object.keys(u).includes('zones'))
 const restored={...u,w:rifle,sidearm:false}
 hooks.siteLoaded({squad:[restored]})
@@ -135,13 +181,10 @@ restored.armour=1
 hooks.update({squad:[restored]})
 assert.equal(restored.zones,undefined)
 const combat=source('combat-system-')
-const purchase=vm.runInNewContext(getFromCombat()+(build27524100?';P':';H'),{
-  h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,C:()=>null,I:null,i:key=>key
+const refitSource=assertMatch(combat.match(/(function P\(e,t,s\)\{if\(!e\?\.ship.*?function H\(e,t,s\).*?\})Ce\("combat.refit"/))
+const purchase=vm.runInNewContext(refitSource+';H',{
+  h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,L:()=>null,I:null,i:key=>key
 })
-function getFromCombat(){
-  if(build27524100)return assertMatch(combat.match(/(function H\(e,t,s\)\{if\(!e\?\.ship.*?function P\(e,t,s\).*?\})Pe\("combat.refit"/))
-  return assertMatch(combat.match(/(function P\(e,t,s\).*?function H\(e,t,s\).*?\})He\("combat.refit"/))
-}
 const campaign={ship:{supply:150,hub:{ready:false}}}
 const recruit={gunMk:2}
 assert(purchase(campaign,recruit,2))
@@ -249,7 +292,7 @@ Object.assign(team,{time:10,enemies:targets,nav:{los:(x,z,tx)=>tx>0},atmos:{dark
 hooks.update(team)
 assert.equal(jumper.nvg,true)
 assert(!Object.keys(jumper).includes('nvg'))
-const nightRange=44*(build27524100 ? .92 : .8)
+const nightRange=44*.92
 assert.deepEqual(hooks.sight(team),[[0,0,nightRange,true,'nvg']])
 assert.deepEqual(targets.map(t=>t.revealedUntil),[10.5,undefined,undefined,undefined,undefined])
 jumper.boarded=true
@@ -439,9 +482,7 @@ hooks.update(team)
 for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
 const parts=source('loadout-parts-')
 assert(parts.includes('[o.weapon,o.mk,o.armour,'))
-const draw=build27524100
-  ? vm.runInNewContext(parts.slice(parts.indexOf('function H(o,t,s='),parts.indexOf('const X=(o,t,s)'))+';H',{S:{w:64,h:100},O:()=>null,L:{},U:{}})
-  : vm.runInNewContext(parts.slice(parts.indexOf('function U('),parts.indexOf('const K=(o,t,s)'))+';U',{S:{w:64,h:100},O:{},F:{}})
+const draw=vm.runInNewContext(parts.slice(parts.indexOf('function H(o,t,s='),parts.indexOf('const X=(o,t,s)'))+';H',{S:{w:64,h:100},O:()=>null,L:{},U:{}})
 const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
 const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
   for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
@@ -450,7 +491,6 @@ draw({getContext:()=>canvasCtx},{armour:6,weapon:'rifle',frag:2,smoke:2,sidearm:
 const {paintSpecter}=await import('./local.deeprefit/main.js')
 paintSpecter(canvasCtx)
 for(let y=58;y<95;y++)for(const x of [25,38])assert(!['#4d5848','#2e3830','#11181c'].includes(pixels[y][x]))
-if(process.argv.includes('--preview'))fs.writeFileSync('nightfall-pixels.json',JSON.stringify(pixels))
 console.log('Passed both leg attachments, removal and full preview coverage')
 
 // Apply can replace just the four ratings while keeping the same portrait.
@@ -497,32 +537,15 @@ console.log('Passed both leg attachments, removal and full preview coverage')
 }
 console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
 
-assert(s.includes(build27524100?'Qn as oM,':'Xn as oK,') && combat.includes('absorb:le'))
+assert(combat.includes('oS as f,') && combat.includes('p8 as ce,') && combat.includes('absorb:ce'))
 assert.equal(core.er[6].hp,175)
-const vanilla=vm.runInContext(build27524100 ? `
-const Wl=class {},VAn=e=>e.side==="friendly"&&!e.civilian,
-PAn=${get(/PAn=(\{head:4,.*?\}),FAn/)}
+const vanilla=vm.runInContext(`
+const nc=class {},uEn=e=>e.side==="friendly"&&!e.civilian,
+nEn=${get(/nEn=(\{head:4,.*?\}),sEn=/)}
 Math.random=()=>.999
-${get(/(const MQs=\.6,SQs=.*?),OQs=/)};
-${get(/(const GGe=3.5;function UQs.*?const XAn=\{body:.6\})/)}
-;UQs` : latest ? `
-const tc=class {}, w4n=e=>e.side==="friendly"&&!e.civilian
-Math.random=()=>.999
-${get(/(const DBs=.*?),XBs=/)};
-${get(/(const BHe=3.5;function tWs.*?const k4n=\{body:.6\})/)}
-;tWs` : current ? `
-const tc=class {}, h4n=e=>e.side==="friendly"&&!e.civilian,
-o4n=${get(/o4n=(\{head:4,.*?\}),a4n/)}
-Math.random=()=>.999
-${get(/(const DBs=.*?),WBs=/)};
-${get(/(const FHe=3.5;function VBs.*?const g4n=\{body:.6\})/)}
-;VBs` : `
-const tc=class {}, X6n=e=>e.side==="friendly"&&!e.civilian,
-B6n=${get(/B6n=(\{head:4,.*?\}),W6n/)}
-Math.random=()=>.999
-${get(/(const uBs=.*?),yBs=/)};
-${get(/(const THe=3.5;function kBs.*?const e4n=\{body:.6\})/)}
-;kBs`,ctx)
+${get(/(const zso=\.6,\$so=.*?),Lso=/)};
+${get(/(const wKe=3.5;function Nso.*?const hEn=\{body:.6\})/)}
+;Nso`,ctx)
 core.oK.absorb=vanilla
 const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
 const sim={squad:[wearer]}
@@ -656,7 +679,7 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   assert.doesNotMatch(script,/Math\.random\s*\(|Date\.now\s*\(|performance\.now\s*\(/)
   Object.assign(catalog,tables.GUNS)
   Object.assign(cards,tables.WINFO)
-  if(build27524100){
+  {
     const hooksList=assertMatch(source('caps-').match(/new Set\("([^"]+)"\.split/)).split(' ')
     const tablesSource=source('live-tables-'), apiSource=source('api-')
     assert.equal(manifest.api,2)
@@ -794,9 +817,42 @@ console.log('Passed all four weapon prices, models, magazines and Mk I through V
   check('enhanced',enhanced)
   console.log('Passed new and old campaigns, damage toggles, roster eligibility, kit roles and save isolation')
 }
+// Compare the mod's campaign initializer and first simulation steps while
+// preventing any draws from the shared random stream. Full galaxy generation
+// belongs to the separate in-game test.
+{
+  const forces='mod:local.deeprefit:forces'
+  function run(seed){
+    const campaign={seed,ship:{hub:{slots:{}},supply:7000}}
+    campaign[forces]=fields[forces](campaign)
+    const key='local.deeprefit:railgun'
+    const unit={id:1,side:'friendly',armour:7,hp:100,maxHp:100,speed:4,gunMk:4,
+      pos:{x:0,z:0},weaponKey:key,w:core.eT[key]}
+    const enemy={side:'hostile',pos:{x:125,z:0}}
+    const mission={squad:[unit],enemies:[enemy],campaign,time:0,nav:{los:()=>true}}
+    hooks.init(mission)
+    hooks.siteLoaded(mission)
+    for(let t=1;t<=50;t++){
+      mission.time=t/20
+      hooks.update(mission,.05)
+      hooks.campaignUpdate(campaign,.05,mission)
+    }
+    assert.equal(campaign.seed,seed)
+    assert.equal(campaign[forces].mode,'standard')
+    assert(enemy.revealedUntil>mission.time)
+    assert(Math.abs(unit.w.dmg*core.mY(unit).dmg-210)<1e-8)
+    return JSON.stringify([campaign,unit,enemy])
+  }
+  const original=Math.random
+  try{
+    Math.random=()=>{throw Error('Mod drew from the shared random stream')}
+    for(const seed of [0,27545097,4294967295]) assert.equal(run(seed),run(seed))
+  }finally{Math.random=original}
+  console.log('Passed repeated initialization and squad simulation for three seeds with no shared random draws')
+}
 // Run the installed build's lobby comparisons offline. A guest who skipped the
 // script can have identical files while missing the Mk IV/V and armor rules.
-if(build27524100){
+{
   const net=source('session-')
   const start=net.indexOf('const Rr=s=>!!(s&&s.clientside&&s.assetsOnly)')
   const end=net.indexOf('function ln(s,t){',start)

@@ -35,5 +35,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.8.2](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.2) | [v0.8.2](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.2/local.deeprefit) | Added portraits and armor labels that follow each soldier’s equipped suit. |
 | [Beyond Mk III 0.8.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.3) | [v0.8.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.3/local.deeprefit) | Reworked all four suits and weapons. Added glow to visors, suit lights and weapon components. |
 | [Beyond Mk III 0.8.4](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.8.4) | [v0.8.4](https://github.com/celticarms/Beyond-Mk-III/tree/v0.8.4/local.deeprefit) | Updated for build 27554675. Fixed startup and loadout previews when the game’s module list is unavailable. |
+| [Beyond Mk III 0.9.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.0) | [v0.9.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.0/local.deeprefit) | Added the Augmentation Bay, genetic traits, replaceable implants and repeatable conditioning for Special Forces. |
 
-[SHA-256 checksums for all 27 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 28 ZIPs](SHA256SUMS.txt)

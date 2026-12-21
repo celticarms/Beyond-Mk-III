@@ -1,20 +1,20 @@
 // Dropnauts 27554675 still caps its weapon cards at Mk III. These functions
 // correct the text in the loadout and dossier. They never change the soldier,
 // a weapon, a saved mark or the amount of damage a shot does.
-export function installCards(guns, marks, info, getGame) {
+export function installCards(guns, marks, info, getGame, implantFor) {
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
 
   // Use the same damage, recoil and weight inputs as the game's weapon card.
   // Start from the base gun, since the soldier's copy already has a bonus.
-  function stats(key, mk) {
+  function stats(key, mk, stable) {
     const gun = guns[key], mark = marks[mk], card = info?.[key]
     if (!mark || !card || !gun?.dmg || !gun.cls || gun.special || gun.melee || gun.lob) return
     const damage = gun.dmg * mark.dmg
     const pellets = gun.pellets || 1
-    const recoil = (gun.recoil ?? .12) * mark.recoil
+    const recoil = (gun.recoil ?? .12) * mark.recoil * (stable ? .85 : 1)
     const handling = 100 - 80*recoil + 10*((gun.recover ?? 1.5)-1.5) - 3*(card.kg || 0)
     return {
-      name:mark.name, model:card.model, upgraded:mk === 3 || mk === 4,
+      name:mark.name, model:card.model, upgraded:mk === 3 || mk === 4, stable,
       dmg:Math.round(damage*pellets), head:Math.round(damage*pellets*4), limb:Math.round(damage*pellets*.6),
       meter:gun.blast || gun.shell?.[0] ? 60 + (gun.blastR || gun.shell?.[1] || 0)*10 : Math.round(damage*pellets),
       label:pellets > 1 ? Math.round(damage)+'×'+pellets : String(Math.round(damage*100)/100),
@@ -39,13 +39,14 @@ export function installCards(guns, marks, info, getGame) {
     const value = line?.querySelector('b')?.firstChild
     if (value?.nodeType !== 3) return
     const label = key === 'dmg' ? row.label : String(row.handling)
-    // Keep the game's own rounding for Mk I through III even when the
-    // soldier currently carries a higher mark. Only the arrow can change.
-    if (row.upgraded && value.data !== label) value.data = label
+    // Stabilizer affects handling at every tier. Keep the game's own
+    // rounding for damage on Mk I through III.
+    const adjust = row.upgraded || (row.stable && key==='handling')
+    if (adjust && value.data !== label) value.data = label
     const max = key === 'dmg' ? 130 : 100
     const meter = line.querySelector('.ui-meter')
     const fill = Math.min(1,score(row,key)/max).toFixed(3)
-    if (row.upgraded && meter && meter.style.getPropertyValue('--v') !== fill) meter.style.setProperty('--v',fill)
+    if (adjust && meter && meter.style.getPropertyValue('--v') !== fill) meter.style.setProperty('--v',fill)
     const icon = line.querySelector('b i')
     if (old && icon) {
       const [style, text, title] = arrow(score(row,key),score(old,key))
@@ -73,7 +74,7 @@ export function installCards(guns, marks, info, getGame) {
     for (const [index,key] of [[0,'dmg'],[6,'handling']]) {
       const cell = cells[index]
       if (cell.firstChild?.nodeType !== 3) continue
-      if (row.upgraded) cell.firstChild.data = key === 'dmg' ? row.label : String(row.handling)
+      if (row.upgraded || (row.stable && key==='handling')) cell.firstChild.data = key === 'dmg' ? row.label : String(row.handling)
       const icon = cell.querySelector('i')
       if (old && icon) {
         const [style,text,title] = arrow(score(row,key),score(old,key))
@@ -91,7 +92,7 @@ export function installCards(guns, marks, info, getGame) {
 
   function card(panel, row, old) {
     const model = panel?.querySelector('.wi-head > b')
-    if (!row || model?.textContent !== row.model || (!row.upgraded && !old?.upgraded)) return
+    if (!row || model?.textContent !== row.model || (!row.upgraded && !old?.upgraded && !row.stable)) return
     const title = panel.querySelector('.wi-head > span')
     if (title && row.upgraded) {
       const next = title.textContent.replace(/Mk (III|IV|V)$/,row.name)
@@ -115,7 +116,8 @@ export function installCards(guns, marks, info, getGame) {
     const id = editor ? root.querySelector('.lo-crew.is-on')?.dataset.loSoldier :
       root.querySelector('.dz-inv')?.dataset.inv || root.querySelector('[data-portrait]')?.dataset.portrait.slice(1)
     const unit = getGame()?.squad?.find(u=>u && String(u.id) === id)
-    const worn = unit && stats(unit.weaponKey,unit.gunMk || 0)
+    const stable = unit && implantFor?.(unit)==='stabilizer'
+    const worn = unit && stats(unit.weaponKey,unit.gunMk || 0,stable)
     if (editor) {
       const panel = root.querySelector('.lo-wstats .wi-panel')
       if (!panel) return
@@ -123,14 +125,14 @@ export function installCards(guns, marks, info, getGame) {
       if (!parts || parts.length < 2) return
       const markIndex = /^\d+$/.test(parts[1]) ? 1 : 2
       const key = parts.slice(0,markIndex).join(':')
-      const draft = stats(key,Number(parts[markIndex]))
+      const draft = stats(key,Number(parts[markIndex]),stable)
       card(panel,draft,worn)
       return
     }
-    if (!worn?.upgraded) return
+    if (!worn?.upgraded && !worn?.stable) return
     card(root.querySelector('.dz-fweap .wi-panel'),worn)
     const label = root.querySelector('.dz-wrow__mk')
-    if (label && label.textContent !== worn.name) label.textContent = worn.name
+    if (worn.upgraded && label && label.textContent !== worn.name) label.textContent = worn.name
     tip(root.querySelector('.dz-wrow .wi-name'),worn)
   }
 

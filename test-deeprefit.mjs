@@ -798,7 +798,7 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   assert.equal(manifest.id,'local.deeprefit')
   assert.equal(manifest.seedMode,'pool')
   assert.deepEqual(Object.keys(tables).sort(),['GUNS','WDEF','WINFO'])
-  const script=['main.js','forces.js'].map(file=>fs.readFileSync(new URL('./local.deeprefit/'+file,import.meta.url),'utf8')).join('\n')
+  const script=['main.js','forces.js','augmentation.js'].map(file=>fs.readFileSync(new URL('./local.deeprefit/'+file,import.meta.url),'utf8')).join('\n')
   assert.doesNotMatch(script,/Math\.random\s*\(|Date\.now\s*\(|performance\.now\s*\(/)
   Object.assign(catalog,tables.GUNS)
   Object.assign(cards,tables.WINFO)
@@ -990,4 +990,39 @@ console.log('Passed all four weapon prices, models, magazines and Mk I through V
   assert(!lobby.check(host,lobby.describe(guest({ran:false}))).ok)
   assert(!lobby.check(host,lobby.describe(guest({}).reverse())).ok)
   console.log('Passed offline co-op version, file hash, script status and load order checks')
+}
+
+
+// A trait follows the soldier, even in standard armor. Atlas takes over
+// from Servo legs. Neither speed multiplier should ever use the other one.
+{
+  const key='mod:local.deeprefit:forces'
+  const people={1:{gene:'clotting',implant:'servo',rank:2},2:{gene:'composure',implant:'stabilizer',rank:0}}
+  const roster=[1,2],campaign={[key]:{mode:'standard',roster,augments:{people,revision:1,job:null}}}
+  const primary=core.eT['local.deeprefit:plasmaRifle']
+  const squad=[1,2,3].map(id=>({id,side:'friendly',weaponKey:'local.deeprefit:plasmaRifle',w:primary,
+    gunMk:4,speed:4,hp:100,maxHp:100,armour:1,bleed:0,suppressed:0,startReload(){this.reloading=5;return true}}))
+  const [one,two,plain]=squad,game={squad,campaign,medbay:[]}
+  const tick=()=>hooks.update(game,.25)
+  const near=(n,expected)=>assert(Math.abs(n-expected)<1e-6,n+' vs '+expected)
+  hooks.init(game);tick();tick()
+  for(const u of squad){u.bleed=10;u.suppressed=10}
+  near(one.bleed,6);near(one.suppressed,10);near(two.bleed,10);near(two.suppressed,7)
+  near(plain.bleed,10);near(plain.suppressed,10)
+  near(one.speed,4*1.12);near(two.speed,4)
+  near(two.w.recoil,plain.w.recoil*.85);near(one.w.recoil,plain.w.recoil)
+  one.armour=7;two.armour=6;tick();tick()
+  near(one.speed,4*1.4)
+  one.bleed+=10;two.suppressed+=10
+  near(one.bleed,7.5);near(two.suppressed,10.5)
+  one.bleed=0;two.suppressed=0
+  near(one.bleed,0);near(two.suppressed,0)
+  one.armour=6;people[2].implant='loader';tick();tick()
+  near(one.speed,4*1.12);near(two.w.recoil,plain.w.recoil)
+  assert(two.startReload());near(two.reloading,4.25)
+  people[2].implant='servo';tick()
+  assert(two.startReload());near(two.reloading,5)
+  one.dead=true;tick()
+  assert(!people[1]);assert.deepEqual(campaign[key].roster,[2]);assert(people[2])
+  console.log('Passed genetic effects, implant replacement, armor changes, death and unaffected squadmates')
 }

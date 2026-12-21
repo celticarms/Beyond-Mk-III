@@ -27,7 +27,7 @@ function peer(role) {
   net.connect(session)
   let send, refreshed
   const api = {
-    getTable:()=>({}), patchTable(){},
+    getTable:name=>name==='TECH'?{medicine:{},training:{}}:{}, patchTable(){},
     registerOrder(name,handler) {
       assert.equal('mod:local.deeprefit:'+name,key)
       return send = net.hostOrder(key,handler)
@@ -51,8 +51,8 @@ function receive() {
   return host.net.runOrder(packet,{pid:guest.session.pid,name:'Guest',
     game:host.game,campaign:host.campaign,S:host.session})
 }
-function request(action,value) {
-  assert.equal(guest.send(guest.game,action,value),null)
+function request(action,value,...args) {
+  assert.equal(guest.send(guest.game,action,value,...args),null)
   return receive()
 }
 function deny(action,value) {
@@ -113,3 +113,28 @@ assert.deepEqual(state.roster,[2])
 assert(request('return',2).ok)
 assert.deepEqual(state.roster,[])
 console.log('Passed offline guest orders, host eligibility, rejected requests, damage refresh and host controls')
+
+// A client can propose a procedure. It cannot choose its price, replace a
+// permanent gene, reuse a stale confirmation or queue a second patient.
+const ship=host.campaign.ship
+ship.supply=400
+ship.hub.tech={done:['medicine','training'],relic:750}
+for(const type of ['local.deeprefit:augmentationBay','medbay','workshop']){
+  ship.hub.slots[type]={type,state:'built'}
+}
+Object.assign(first,{maxHp:100,hp:100})
+assert(request('train',1).ok)
+assert(request('augment',1,'vitality',0).ok)
+assert.equal(ship.supply,100)
+assert.equal(request('return',1).ok,false)
+host.forces.tick(host.game,180)
+assert.equal(first.maxHp,130)
+assert.equal(request('augment',1,'conditioning',0).ok,false)
+assert.equal(request('augment',1,'clotting',1).ok,false)
+assert.equal(request('augment',1,'conditioning',1).ok,true)
+assert.equal(ship.hub.tech.relic,250)
+host.forces.tick(host.game,30)
+assert.equal(first.maxHp,140)
+assert.equal(request('augment',1,'conditioning',2).ok,false)
+assert.equal(ship.hub.tech.relic,250)
+console.log('Passed offline guest augmentation, stale orders and host resource checks')

@@ -11,6 +11,7 @@
 // Section 7 lists the prices, weapon bonuses and armor ratings.
 // Sections 8 through 11 draw the thermal glow, suits and loadout portraits.
 // forces.js handles the Special Forces roster, equipment and damage options.
+// augmentation.js handles the Augmentation Bay, procedures and recovery.
 // glow.js lights the visors, suit indicators and weapon details.
 //
 // In this file, u means one unit, t means a target and T holds the 3D tools.
@@ -174,12 +175,25 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Change the soldier's base pace once. Terrain, injuries and the weight
   // of extra plates still affect the final speed. Keep the original pace
   // in the save so loading again won't multiply it a second time.
-  function motors(u,dt) {
+  const legs='mod:local.deeprefit:servo'
+  function motors(u,dt,implant) {
+    // Remove only our own speed change before switching sources. Servo
+    // legs add 12% outside Atlas. The suit's own motors take priority.
+    const servo=implant==='servo' && u.armour!==7
+    if (u[legs] && !servo) {
+      if(u.speed===u[legs].base*1.12)u.speed=u[legs].base
+      delete u[legs]
+    }
     if (u.armour !== 7) {
       const old = u[power]
-      if (!old) return
-      if (u.speed === old.baseSpeed * speed) u.speed = old.baseSpeed
-      delete u[power]
+      if(old){
+        if (u.speed === old.baseSpeed * speed) u.speed = old.baseSpeed
+        delete u[power]
+      }
+      if(servo && Number.isFinite(u.speed)){
+        if(u.speed!==u[legs]?.base*1.12)u[legs]={base:u.speed}
+        u.speed=u[legs].base*1.12
+      }
       return
     }
     const pack = suitPower(u)
@@ -264,10 +278,10 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Check the suit whenever the game updates a squad member. This also
   // covers Dropnauts who were already wearing Specter in a saved mission.
-  function reinforce(u) {
+  function reinforce(u,gene) {
     const prior = protectedUnits.get(u)
-    if (!wearing(u)) {
-      // Taking the suit off restores normal bleeding and suppression rules.
+    if (!wearing(u) && gene!=='clotting' && gene!=='composure') {
+      // Remove the meter adjustments only when no trait or suit needs them.
       // Keep whatever bleeding and suppression the wearer already has.
       if (prior) {
         for (const [key,original] of prior) {
@@ -281,7 +295,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     // The loadout screen normally sets max HP. If an old save still has
     // the previous suit's health, keep the soldier's bonus HP and the
     // fraction of health they have left. A unit at zero stays at zero.
-    const base = suits[u.armour].hp
+    const base = wearing(u) ? suits[u.armour].hp : 0
     if (u.maxHp > 0 && u.maxHp < base && Number.isFinite(u.hp)) {
       const max = base + Math.max(0,u.maxHp - (u.maxHp >= 175 ? 175 : 100))
       if (u.hp > 0) u.hp = Math.min(1,u.hp/u.maxHp)*max
@@ -302,7 +316,12 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       Object.defineProperty(u,key,{configurable:true,enumerable:desc.enumerable,
         get() { return value },
         set(next) {
-          value = next > value && wearing(u) ? value + (next-value)*factor : next
+          // Apply the trait to what gets through the suit. Existing wounds
+          // and natural recovery are untouched.
+          const trait=forces.medical(u).gene
+          const scale=key==='bleed' && trait==='clotting' ? .6 :
+            key==='suppressed' && trait==='composure' ? .7 : 1
+          value = next > value ? value + (next-value)*(wearing(u)?factor:1)*scale : next
         }})
     }
     protectedUnits.set(u,fields)
@@ -573,6 +592,31 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // tiers never adds a second bonus on top of the first.
   let variants = new WeakMap()
   const originals = new WeakMap()
+  const loaders = new WeakMap()
+
+  // The reload routine looks up the standard gun, even on a refitted
+  // weapon. Shorten the timer only after a successful reload starts.
+  // Never change a shared gun or manufacture ammunition.
+  function loader(u,implant) {
+    const old=loaders.get(u)
+    if(old && implant!=='loader'){
+      if(u.startReload===old.wrap){
+        if(old.own) Object.defineProperty(u,'startReload',old.own)
+        else delete u.startReload
+      }
+      loaders.delete(u)
+    }
+    if(implant!=='loader'||old?.wrap===u.startReload||typeof u.startReload!=='function')return
+    const start=u.startReload,own=Object.getOwnPropertyDescriptor(u,'startReload')
+    if(own?!own.configurable:!Object.isExtensible(u))return
+    function wrap(...args) {
+      const ok=start.apply(this,args)
+      if(ok && !this.sidearm && this.reloading>0)this.reloading*=.85
+      return ok
+    }
+    Object.defineProperty(u,'startReload',{configurable:true,writable:true,enumerable:false,value:wrap})
+    loaders.set(u,{own,wrap})
+  }
 
   // Remember the squad's previous body armor ratings for section 6.
   const assigned = new WeakMap()
@@ -586,7 +630,9 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
     // The game counts from zero, so Mk IV is 3 and Mk V is 4.
     // Special weapons, melee attacks and lobbed shots keep their usual stats.
-    if (!mark || u.gunMk < 3 || base.special || base.melee || base.lob || !base.dmg) {
+    const stable=forces.medical(u).implant==='stabilizer'
+    const upgraded=!!mark && u.gunMk>=3
+    if ((!stable && !upgraded) || base.special || base.melee || base.lob || !base.dmg) {
       u.w = base
       return
     }
@@ -595,16 +641,17 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     // rifle at the same tier can share that copy.
     let cache = variants.get(base)
     if (!cache) variants.set(base, cache = new Map())
-    if (!cache.has(mark)) {
+    const variant=(upgraded?u.gunMk:0)+(stable?10:0)
+    if (!cache.has(variant)) {
       // The game stops at the Mk III bonus even when you buy Mk IV or V.
       // A 100 damage shot already does 120 at Mk III. To reach 130 at
       // Mk IV, multiply by 130/120. Recoil works the same way.
-      const gun = {...base, dmg:base.dmg * mark.dmg / marks[2].dmg,
-        recoil:(base.recoil || 0) * mark.recoil / marks[2].recoil}
+      const gun = {...base, dmg:upgraded?base.dmg * mark.dmg / marks[2].dmg:base.dmg,
+        recoil:(base.recoil || 0) * (upgraded?mark.recoil / marks[2].recoil:1) * (stable?.85:1)}
       originals.set(gun, base)
-      cache.set(mark, gun)
+      cache.set(variant, gun)
     }
-    u.w = cache.get(mark)
+    u.w = cache.get(variant)
   }
 
   // Ground weapons keep the correct mark until the game's pickup order
@@ -643,10 +690,13 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     bindCombat()
     bindPickup()
     for (const u of game?.squad || []) {
-      if (!u || u.dead || u.isVehicle || u.civilian || u.side !== 'friendly') continue
+      if (!u || u.isVehicle || u.civilian || u.side !== 'friendly') continue
+      if (u.dead) {forces.death(game,u);continue}
+      const {implant,gene}=forces.medical(u)
       refit(u)
-      motors(u,dt)
-      reinforce(u)
+      loader(u,implant)
+      motors(u,dt,implant)
+      reinforce(u,gene)
       vision(u)
       dress(u)
 
@@ -696,7 +746,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     },
     hud, minimap,
     update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
-    campaignUpdate(c, dt, game) { forces.sync(c); refresh(game) }})
+    campaignUpdate(c, dt, game) {
+      if(game?.campaign===c)forces.tick(game,dt)
+      forces.sync(c,game)
+      refresh(game)
+    }})
   adjustSight(nightSight)
 
   // 7. Upgrade prices and stats
@@ -721,8 +775,9 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
   // Use the same armor and plate calculation for the viewer and combat.
   if (typeof document !== 'undefined') {
-    watchLoadout(combine,plates)
-    installCards(guns,marks,api.getTable('WINFO'),() => activeGame)
+    const implantFor = u => u && forces.medical(u).implant
+    watchLoadout(combine,plates,uid => implantFor(activeGame?.squad?.find(u=>String(u?.id)===uid)))
+    installCards(guns,marks,api.getTable('WINFO'),() => activeGame,implantFor)
     // Paused games have no simulation tick after applying a loadout.
     // Wait for the purchase to finish before reading the soldier's suit.
     document.addEventListener('click',event=>{
@@ -1286,7 +1341,7 @@ function buildAtlas(panel,finish) {
 // The game draws Hardshell for anything above its original armor limit.
 // Read the actual suit from the preview so trying on gear, applying it
 // and switching to another Dropnaut all show the right protection.
-function watchLoadout(combine,plates) {
+function watchLoadout(combine,plates,implantFor) {
   const selector = 'canvas[data-lo-doll][data-drawn]'
   const watched = new WeakSet()
   // A modded gun name contains a colon, which is also the separator
@@ -1308,12 +1363,15 @@ function watchLoadout(combine,plates) {
     if (row?.matches('.lo-stats')) {
       const pace = row.children[1]
       const tag = row.querySelector('[data-atlas]')
-      if (suit === 7 && pace) {
-        const pct = Math.round(100 * atlas.speed * (plates[kit]?.speed || 1))
+      const uid = well.closest('.lo')?.querySelector('.lo-crew.is-on')?.dataset.loSoldier
+      const servo = uid && implantFor(uid)==='servo'
+      if ((suit === 7 || servo) && pace) {
+        const pct = Math.round((suit===7 ? 100*atlas.speed : 112) * (plates[kit]?.speed || 1))
         const content = '<b>'+pct+'%</b>'
         const title = pace.querySelector('i')?.outerHTML || ''
         if (pace.innerHTML !== title+content) pace.innerHTML = title+content
-        if (!tag) {
+        if (suit!==7) tag?.remove()
+        else if (!tag) {
           const extra = document.createElement('span')
           extra.dataset.atlas = ''
           extra.title = 'Recharges '+atlas.rate+' points per second after '+atlas.delay+

@@ -1,3 +1,5 @@
+import {augmentationPanel, advance, book, lost, patient, record} from './augmentation.js'
+
 // Special Forces is a roster inside the existing squad. The same Dropnaut
 // keeps their name, injuries, equipment, role and place in the drop party.
 // The game still handles purchases and deployment.
@@ -35,6 +37,11 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
   })
   const issue = api.getTable('GUNS')
   const info = api.getTable('WINFO')
+  const bay = augmentationPanel(api,escape)
+  // A downed operator can recover. Only a confirmed death loses upgrades.
+  api.on?.('unitKilled',(u,from,game)=>{
+    if(game?.squad?.includes(u)) lost(game,game.campaign?.[key],u)
+  })
 
   // A guest sends a short list of soldier IDs and status flags. It leaves
   // out the soldier's side and the medbay. Keep the full game from our
@@ -67,7 +74,7 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
 
   // Send orders through the host in multiplayer. Validate the ID and current
   // ship status again on receipt in case the soldier has since deployed.
-  const order = api.registerOrder('forces', (caller,action,value) => {
+  const order = api.registerOrder('forces', (caller,action,value,code,revision) => {
     const game = activeGame
     const c = game?.campaign, state = c?.[key]
     if (!state || caller?.campaign !== c) return 'Campaign unavailable'
@@ -82,7 +89,8 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
     if (!Number.isSafeInteger(value) || !Array.isArray(caller.squad) ||
         !caller.squad.some(s => s?.id === value)) return 'Soldier unavailable'
     const u = members(game).find(s => s.id === value)
-    if (!u || ready(game,u)) return 'Soldier unavailable'
+    if (!u || ready(game,u) || patient(state,value)) return 'Soldier unavailable'
+    if (action === 'augment') return book(game,state,u,code,revision,bay.topics)
     if (action === 'train') {
       if (!training(c)) return 'Build a Training Hall first'
       if (!state.roster.includes(value)) state.roster.push(value)
@@ -101,7 +109,7 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
       const editor = await loadEditor()
       const u = members(game).find(s => s.id === uid)
       const c = game.campaign
-      if (!u || ready(game,u) || !c[key].roster.includes(uid)) return 'Soldier unavailable'
+      if (!u || ready(game,u) || patient(c[key],uid) || !c[key].roster.includes(uid)) return 'Soldier unavailable'
       if (!editor?.openLoadout || !editor.loadoutOpen || !editor.act) throw Error('Missing editor')
       const ctl = editor.openLoadout(game,{uid})
       const panel = editor.loadoutOpen()
@@ -144,7 +152,7 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
     if (!state || !c.ship) return []
     const isOperator = u => state.roster.includes(u.id)
     function card(u) {
-      const status = ready(game,u), assigned = isOperator(u)
+      const status = patient(state,u.id)?'In treatment':ready(game,u), assigned = isOperator(u)
       const able = !status && (assigned || training(c))
       const weapon = info[u.weaponKey]?.model || u.weaponKey || 'Unarmed'
       const armor = suits[u.armour]?.name || 'Standard'
@@ -159,7 +167,9 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
             '<button type="button" class="ui-chip" data-bm-order="'+(assigned?'return':'train')+'">'+(assigned?'Stand down':'Train')+'</button>' : ''}
         </div>
         <div style="opacity:.84;margin:4px 0">${escape(armor)} · ${escape(weapon)} · Mk ${['I','II','III','IV','V'][u.gunMk||0] || '–'}</div>
-        ${kits ? '<div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" class="ui-chip" data-bm-kit="">Loadout</button>'+kits+'</div>' : ''}
+        ${bay.summary(state,u)}
+        ${assigned && !status ? '<div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" class="ui-chip" data-bm-kit="">Loadout</button>'+
+          (state.augments?.job?'':bay.button(u.id))+kits+'</div>'+bay.details(game,state,u) : ''}
       </article>`
     }
     function html() {
@@ -173,8 +183,9 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px">
           ${profiles.map(([id,name])=>`<div>${name} <b style="float:right;color:#8ee2e1">${guns[prefix+id].dmg}</b></div>`).join('')}
         </div>
+        ${bay.status(game,state)}
         <p style="margin:14px 0 5px"><strong>Special Forces · ${team.length}</strong></p>
-        <p style="margin:4px 0 8px">Preview a kit, then use Apply in Loadout to purchase it. Standing down keeps your gear.</p>
+        <p style="margin:4px 0 8px">Use Apply in Loadout to purchase a kit. Standing down keeps gear and augmentations.</p>
         ${team.map(card).join('') || '<div>No operators assigned.</div>'}
         <p style="margin:14px 0 5px"><strong>Regulars · ${recruits.length}</strong></p>
         <p style="margin:4px 0 8px">${training(c)?'Train a soldier aboard the ship to join Special Forces. Training is free.':'Research Combat Training and build a Training Hall to train operators.'}</p>
@@ -189,8 +200,9 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
         if (!b || !panel.contains(b)) return
         event.stopPropagation()
         const uid = Number(b.closest('[data-bm-id]')?.dataset.bmId)
-        const {bmMode,bmKit,bmOrder} = b.dataset
-        const error = bmKit!==undefined ? await preview(game,uid,bmKit) :
+        const {bmMode,bmKit,bmOrder,bmAug} = b.dataset
+        const error = bmAug ? bay.click(game,state,uid,bmAug,order) :
+          bmKit!==undefined ? await preview(game,uid,bmKit) :
           bmMode ? order(game,'balance',bmMode) : order(game,bmOrder,uid)
         if (error) game.alert?.(error,'warn',4)
         if (bmKit===undefined) view.d?.updatePanel?.()
@@ -199,5 +211,12 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
     return [{key:prefix+'forces',label:'Special Forces',group:'personnel',
       order:2,icon:'user',html,bind}]
   }
-  return {tabs,loaded,sync}
+  return {tabs,loaded,sync,
+    medical(u) { return record(activeGame?.campaign?.[key],u.id) },
+    tick(game,dt) {
+      const state=game?.campaign?.[key]
+      if(state?.augments)advance(game,state,dt)
+    },
+    death(game,u) { lost(game,game?.campaign?.[key],u) }
+  }
 }

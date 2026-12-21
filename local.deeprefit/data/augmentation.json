@@ -1,0 +1,19 @@
+{
+  "//": "A single medical deck. The program checks the other ship facilities when you book a procedure.",
+  "table": "MODULES",
+  "add": {
+    "local.deeprefit:augmentationBay": {
+      "name": "Augmentation Bay",
+      "abbr": "AUG",
+      "kind": "deck",
+      "tech": "medicine",
+      "max": 1,
+      "cost": 300,
+      "time": 120,
+      "crew": 12,
+      "draw": 18,
+      "info": "One operator at a time. Open Crew > Special Forces. Requires code, Combat Training, a Training Hall, Med Bay and Fabrication Workshop.",
+      "props": [["roomMedBay",0,8]]
+    }
+  }
+}

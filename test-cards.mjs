@@ -55,7 +55,7 @@ let notify
 globalThis.MutationObserver=class {constructor(fn){notify=fn} observe(){}}
 globalThis.document={querySelectorAll:()=>[],createElement:template}
 const u={id:404,weaponKey:'',gunMk:0},game={squad:[u]}
-installCards(guns,marks,info,()=>game)
+installCards(guns,marks,info,()=>game,soldier=>soldier.implant)
 function draw(key,tier,editor=false,uid='404'){
   const base=native(key,{mk:tier})
   const tip=tooltip(base.model,base.mk,[base.dmg.torso,1,2,3,4,5,base.handling,8,base.dmg.head+' / '+base.dmg.limb,'auto'])
@@ -125,3 +125,20 @@ assert.equal(draw('skip',4).label.textContent,'Mk III')
 Object.assign(u,{weaponKey:rail,gunMk:2})
 assert.equal(draw(rail,2).damage.fill(),'')
 console.log('Passed preview vs equipped values, comparisons, base game marks, excluded cases and no gameplay changes')
+
+// Compare the implant readout against the native formula with the
+// corresponding recoil. Damage and other soldiers' cards stay unchanged.
+u.implant='stabilizer'
+for(const tier of [0,2,4]){
+  u.gunMk=tier
+  const original=guns[rail].recoil
+  guns[rail].recoil=original*.85
+  const expected=reference(rail,{mk:tier})
+  guns[rail].recoil=original
+  for(const editor of [true,false]){
+    const out=draw(rail,tier,editor)
+    assert.equal(out.handling.value(),String(expected.handling))
+    assert.equal(out.damage.value(),tier<3?String(out.base.dmg.torso):'47.6')
+  }
+}
+console.log('Passed Stabilizer handling in the loadout preview and equipped weapon card')

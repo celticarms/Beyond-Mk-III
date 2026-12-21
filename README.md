@@ -1,14 +1,15 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.8.4](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.8.4/Beyond-Mk-III-0.8.4.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.9.0](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.0/Beyond-Mk-III-0.9.0.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
 
-## 0.8.4
+## 0.9.0
 
-- Updated for Dropnauts build 27554675.
-- Fixed startup and Special Forces loadout previews when the game’s module list is unavailable.
-- Equipment stats, supply costs and save format are unchanged.
+- Added the Augmentation Bay to the Megaship. Build it and open Crew → Special Forces → Augment.
+- Each operator can have one permanent genetic trait and one replaceable implant.
+- Conditioning adds 10 permanent max HP per rank with no rank cap. Rank 1 costs 500 RP and takes 30 seconds. RP cost and recovery time double each rank.
+- Recovery progress saves with the campaign. Operators cannot deploy during treatment.
 
 ![Four armor sets and four primary weapons](docs/equipment.png)
 
@@ -29,11 +30,32 @@ A kit opens a preview in the game's loadout editor. Check the total, including r
 
 Normal equipment requirements still apply. Armor and refits need the Armoury and Fabrication Workshop. Corona and Lancer also need Energy Weapons research.
 
+## Augmentation Bay
+
+Research Combat Training and Field Medicine. Build a Training Hall, Med Bay, Fabrication Workshop and Augmentation Bay. The new room costs 300 supply, uses 12 crew and 18 power, and takes two minutes to build.
+
+Open **Crew → Special Forces**. Train a soldier aboard the ship, select **Augment**, then review and confirm a procedure. The bay treats one operator at a time. They cannot deploy during recovery. Standing down keeps upgrades. Death removes them.
+
+| Procedure | Cost | Campaign time | Effect |
+| --- | ---: | ---: | --- |
+| Vitality | 300 supply | 3 min | +30 max HP |
+| Clotting | 300 supply | 3 min | 40% less new bleeding |
+| Composure | 300 supply | 3 min | 30% less new suppression |
+| Stabilizer | 450 supply | 2 min | 15% less primary recoil |
+| Loader | 450 supply | 2 min | 15% shorter primary reloads |
+| Servo legs | 450 supply | 2 min | +12% speed. Atlas stays at +40%. |
+
+Choose one permanent genetic trait from the first three rows. Choose one implant from the last three. Replacing an implant costs full price.
+
+**Conditioning** unlocks after all research and a genetic trait. Each rank adds 10 permanent max HP to that operator. Rank 1 costs 500 RP and takes 30 campaign seconds. Cost and time double every rank with no rank limit. Payment uses unallocated RP first, then RP banked for food, supply and credits. The selected research allocation stays in place.
+
+Recovery uses campaign time. You can save and reload during treatment. An operator with Vitality and five Conditioning ranks has 80 extra max HP in any suit.
+
 ## Compatibility
 
 Tested on Dropnauts build **27554675** with mod API 2. After updating, select **Allow code** in Mods and press **Reload mods** before loading a campaign. A local copy takes priority over the Workshop version.
 
-Equipment lighting, armor, sensors, unit portraits, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, armor and extra refits require code.
+Augmentation effects, recovery, surplus RP, equipment lighting, armor, sensors, unit portraits, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, augmentations, armor and extra refits require code.
 
 For co-op, match mod versions, files, load order and code permissions on every computer. Lobby checks and guest orders were tested offline with the game’s own order handling. Live multiplayer remains untested.
 
@@ -91,13 +113,13 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.8.4.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.9.0.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, select **Allow code** and press **Reload mods**. Enable only one copy if you also subscribe on Steam.
 
 ## Why does it need code execution?
 
-The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [Special Forces script](local.deeprefit/forces.js) manages the roster, kit previews and damage settings. [Weapon cards](local.deeprefit/cards.js) display the upgraded stats. [Unit portraits](local.deeprefit/portraits.js) follow each soldier’s equipped suit. The [lighting script](local.deeprefit/glow.js) draws the glow on suits and weapons. It does not change visibility or detection range. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
+The [script](local.deeprefit/main.js) applies weapon bonuses above Mk III and handles armor, shields, sensors and loadout previews. The [Special Forces script](local.deeprefit/forces.js) manages the roster, kit previews and damage settings. The [augmentation script](local.deeprefit/augmentation.js) tracks procedures, costs, recovery and upgrades for each operator. The [room definition](local.deeprefit/data/augmentation.json) adds the Augmentation Bay to the Megaship. [Weapon cards](local.deeprefit/cards.js) display the upgraded stats. [Unit portraits](local.deeprefit/portraits.js) follow each soldier’s equipped suit. The [lighting script](local.deeprefit/glow.js) draws the glow on suits and weapons. It does not change visibility or detection range. The [weapon data](local.deeprefit/data/weapons.json) defines the four guns.
 
 **Why are the comments so long?**
 
@@ -113,4 +135,5 @@ node test-deeprefit.mjs $game
 node test-cards.mjs $game
 node test-guest.mjs $game
 node test-portraits.mjs
+node test-augmentation.mjs
 ```

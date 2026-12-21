@@ -25,7 +25,7 @@ export const record = (state,uid) => state?.augments?.people?.[uid] || empty
 
 // Nothing is added to the tech tree. A new, unfinished topic would lock
 // surplus research again on ships that have already finished every topic.
-// On build 27554675 unallocated research is held in relic. After choosing
+// On builds 27554675 and 27560714 unallocated research is held in relic. After choosing
 // a production bonus, the ship banks it under that allocation instead.
 // Never take progress from a current project or change the bonus selection.
 function banks(tech) {

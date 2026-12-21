@@ -14,10 +14,10 @@ function source(prefix){
 const s=source('boot-')
 // The game changes its private names between builds. Extract the functions
 // from the installed game so changes to the actual math fail these tests.
-assert(entries['boot-Bz8EROwG.js'],'This test runner targets Dropnauts build 27554675')
-const bindings=['cn as eT','F3e as eq','N5 as er','XC as f9','KQo as f2','ku as et',
- 'GYt as JB','WYt as JE','es as oS','B$n as KU','Bl as fu','g5r as JD',
- 'mJ as hU','Fso as p8','bKe as pm']
+assert(entries['boot-edMHXMsK.js'],'This test runner targets Dropnauts build 27560714')
+const bindings=['cn as eT','H3e as eq','N5 as er','XC as f9','iea as f2','ku as et',
+ 'JYt as JC','ZYt as JF','es as oT','Y$n as KV','Wl as fu','A5r as JE',
+ 'mJ as hX','Zso as p9','_Ke as pn']
 const exportsByName=s.slice(s.lastIndexOf('export{')+7).split('}')[0].split(',')
 for(const binding of bindings) assert(exportsByName.includes(binding),'Missing game export '+binding)
 const view=source('loadout-view-')
@@ -26,21 +26,21 @@ const get=r=>assertMatch(s.match(r))
 function assertMatch(m){assert(m,'Game code changed. Check the matching build before using this test.');return m[1]}
 const ctx=vm.createContext({})
 const core=vm.runInContext(`
-const F3e=${get(/F3e=(\[.*?\]),mJ=/)},XC=${get(/const XC=(\[.*?\]),pEn=/)},
+const H3e=${get(/H3e=(\[.*?\]),mJ=/)},XC=${get(/const XC=(\[.*?\]),_En=/)},
 N5=${get(/const N5=(\[.*?\]),y5=/)},ku=${get(/,ku=(\[.*?\]);ku.map/)},
-rifle=${get(/cEn=\{rifle:(\{.*?\}),smg:/)},vun=new Map,Ly={},
+rifle=${get(/gEn=\{rifle:(\{.*?\}),smg:/)},$un=new Map,Ly={},
 d_e=${get(/,d_e=(\(e,t,n\)=>Math.max\(t,Math.min\(n,e\)\)),Kv=/)},
-mJ=${get(/,mJ=(e=>F3e\[.*?\]),uEn=/)}
-${get(/(function KQo\(.*?\})const VQo/)}
-${get(/(function bKe\(.*?\})const nH/)}
+mJ=${get(/,mJ=(e=>H3e\[.*?\]),bEn=/)}
+${get(/(function iea\(.*?\})const lea/)}
+${get(/(function _Ke\(.*?\})const nH/)}
 ${get(/(const es=\{on:!1,frame:0,fire:null,absorb:null,.*?\}),mae=/)}
-${get(/(const eye=\[\],WKs=\.35;function B\$n\(.*?\}function jKs\(.*?\})function kx/)}
-;({eq:F3e,er:N5,f9:XC,f2:KQo,et:ku,eT:{rifle},mY:mJ,SHe:bKe,
-   oK:es,K9:B$n,callbacks:eye,sightModifier:jKs})`,ctx,{timeout:1000})
+${get(/(const eye=\[\],JKs=\.35;function Y\$n\(.*?\}function QKs\(.*?\})function kx/)}
+;({eq:H3e,er:N5,f9:XC,f2:iea,et:ku,eT:{rifle},mY:mJ,SHe:_Ke,
+   oK:es,K9:Y$n,callbacks:eye,sightModifier:QKs})`,ctx,{timeout:1000})
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
-core.IV=Number(get(/WYt=(\d+),/))
-core.IS=vm.runInNewContext('const '+get(/(Pwe=[.\d]+,BYt=[.\d]+,fIe=[.\d]+),IKs=/)+';'+
-  get(/(function GYt\(.*?\})const W0r/)+';GYt',{pue:false,Oh:()=>1})
+core.IV=Number(get(/ZYt=(\d+),/))
+core.IS=vm.runInNewContext('const '+get(/(Pwe=[.\d]+,YYt=[.\d]+,pIe=[.\d]+),GKs=/)+';'+
+  get(/(function JYt\(.*?\})const nmr/)+';JYt',{pue:false,Oh:()=>1})
 let hooks
 const orders={},fields={},catalog={},cards={}
 const api={registerSystem(h){hooks=h},log:console.log,
@@ -59,14 +59,24 @@ const api={registerSystem(h){hooks=h},log:console.log,
       Object.assign(core.eT[key],values)
     }
   }}
-const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JE:core.IV,JB:core.IS,
-  oS:core.oK,KU:core.K9,fu:()=>{},JD:()=>0}
-assert.throws(()=>equipment({...live,oS:null},core.eT),/combat and sight/)
-assert.throws(()=>equipment({...live,JE:43},core.eT),/combat and sight/)
-assert(exportsByName.includes('wh as e9') && exportsByName.includes('Ubr as a17'))
+const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JF:core.IV,JC:core.IS,
+  oT:core.oK,KV:core.K9,fu:()=>{},JE:()=>0}
+assert.throws(()=>equipment({...live,oT:null},core.eT),/combat and sight/)
+assert.throws(()=>equipment({...live,JF:43},core.eT),/combat and sight/)
+assert(exportsByName.includes('wh as e9') && exportsByName.includes('Vbr as a18'))
 const handlers={}
-const selected=equipment({...live,e9:handlers,a17:{takeGear(){}}},core.eT)
+const selected=equipment({...live,e9:handlers,a18:{takeGear(){}}},core.eT)
 assert.equal(selected.orders,handlers)
+// The HUD helper now occupies the old range slot. Do not mix the new
+// combat functions with the old pickup module, even if both are present.
+const previous={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,
+  JE:core.IV,JB:core.IS,oS:core.oK,KU:core.K9,fu:live.fu,JD:live.JE,
+  e9:handlers,a17:{takeGear(){}}}
+assert.equal(equipment(previous,core.eT).orders,handlers)
+assert.equal(equipment({...live,e9:handlers,a17:previous.a17},core.eT).orders,null)
+assert.throws(()=>equipment({...previous,JE:live.JE},core.eT),/combat and sight/)
+assert(s.includes('wh.takeGear=(s,o,a)=>PRo(s,o,a)') && s.includes('takeGear:qYn,'))
+console.log('Passed current and previous combat layouts and rejected mismatched pickup modules')
 // Test the URL selection in the production setup function. Route its imports
 // to an in-memory module map, so this test never reads a user profile or
 // downloads anything. The file list comes from the installed build.
@@ -81,7 +91,7 @@ assert.equal(selected.orders,handlers)
   assert(view.includes('openLoadout:') && view.includes('loadoutOpen:') && view.includes('act:'))
   assert.match(view,/export\{\w+ as a,/)
   const editor={}
-  const bootUrl=url('boot-Bz8EROwG.js'), threeURL=url('three-DNGhLaq4.js')
+  const bootUrl=url('boot-edMHXMsK.js'), threeURL=url('three-DNGhLaq4.js')
   const editorURL=url(editorFile)
   const modules=new Map([[bootUrl,live],[threeURL,T],[editorURL,{a:editor}]])
   // First open via lazy-parts, previously loaded editor, and empty preload cache.
@@ -108,16 +118,19 @@ assert.equal(selected.orders,handlers)
   }
   console.log('Passed startup and editor module selection for first open, cached assets and empty cache')
 
-  // The previous build and this one share their equipment exports. Neither
-  // can identify the editor from those exports alone. Simulate each file
+  // Previous builds used a different combat layout. No build can
+  // identify the editor from those exports alone. Simulate each file
   // list without actually importing an older copy of the game.
-  const olderBoot=url('boot-6XlmGVVQ.js'), olderEditor=url('loadout-view-BDkklfkG.js')
+  const olderBoot=url('boot-Bz8EROwG.js'), olderEditor=url('loadout-view-UCFFAuNX.js')
+  const firstBoot=url('boot-6XlmGVVQ.js'), firstEditor=url('loadout-view-BDkklfkG.js')
   for(const [cached,expected] of [
     [[bootUrl+'?rev=1'],[bootUrl+'?rev=1',threeURL,editorURL]],
     [[olderBoot],[olderBoot,threeURL,olderEditor]],
-    [[],[bootUrl,olderBoot,threeURL,olderEditor]]
+    [[],[bootUrl,olderBoot,threeURL,olderEditor]],
+    [[],[bootUrl,olderBoot,firstBoot,threeURL,firstEditor]]
   ]){
-    const available=new Map([[expected.at(-3),live],[threeURL,T],[expected.at(-1),{a:editor}]])
+    const layout=expected.at(-1)===editorURL?live:previous
+    const available=new Map([[expected.at(-3),layout],[threeURL,T],[expected.at(-1),{a:editor}]])
     const attempts=[]
     let open
     const context={
@@ -147,7 +160,7 @@ install(api,selected,T,undefined,lightRecipes)
 assert.throws(()=>install(api,core,T))
 assert.equal(core.callbacks.length,1)
 const sightMultiplier=core.sightModifier
-console.log('Passed 27554675 equipment bindings, duplicate install and missing component checks')
+console.log('Passed 27560714 equipment bindings, duplicate install and missing component checks')
 {
   const scene=new T.aC()
   const add=key=>{
@@ -218,9 +231,9 @@ console.log('Passed damage, recoil, zone protection, plates, downgrade, sidearm 
 // ammo refill. The test replaces only graphics, messages and pathfinding.
 {
   const native=vm.runInNewContext(
-    get(/(function kue\(.*?\})const Fmr=/)+'\n'+
-    get(/(function SRo\(.*?function NYn\(.*?\})function TRo/)+
-    ';SRo',{cn:core.eT,tzt(){},p(){},XEt(){},Fw(){},ZEt(){}})
+    get(/(function kue\(.*?\})const Qmr=/)+'\n'+
+    get(/(function PRo\(.*?function qYn\(.*?\})function FRo/)+
+    ';PRo',{cn:core.eT,rzt(){},p(){},oLt(){},Fw(){},sLt(){}})
   for(const mk of [0,1,2,3,4]){
     const item={key:'rifle',mk,x:0,z:0}
     const pick={side:'friendly',pos:{x:0,z:0},weaponKey:'old',gunMk:1,fireMode:'single',
@@ -258,8 +271,8 @@ restored.armour=1
 hooks.update({squad:[restored]})
 assert.equal(restored.zones,undefined)
 const combat=source('combat-system-')
-const refitSource=assertMatch(combat.match(/(function P\(e,t,s\)\{if\(!e\?\.ship.*?function H\(e,t,s\).*?\})Ce\("combat.refit"/))
-const purchase=vm.runInNewContext(refitSource+';H',{
+const refitSource=assertMatch(combat.match(/(function P\(e,t,s\)\{if\(!e\?\.ship.*?function C\(e,t,s\).*?\})He\("combat.refit"/))
+const purchase=vm.runInNewContext(refitSource+';C',{
   h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,L:()=>null,I:null,i:key=>key
 })
 const campaign={ship:{supply:150,hub:{ready:false}}}
@@ -655,15 +668,15 @@ console.log('Passed both leg attachments, removal and full preview coverage')
 }
 console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
 
-assert(combat.includes('oS as f,') && combat.includes('p8 as ce,') && combat.includes('absorb:ce'))
+assert(combat.includes('oT as f,') && combat.includes('p9 as ce,') && combat.includes('absorb:ce'))
 assert.equal(core.er[6].hp,175)
 const vanilla=vm.runInContext(`
-const sc=class {},hEn=e=>e.side==="friendly"&&!e.civilian,
-aEn=${get(/aEn=(\{head:4,.*?\}),rEn=/)}
+const sc=class {},vEn=e=>e.side==="friendly"&&!e.civilian,
+fEn=${get(/fEn=(\{head:4,.*?\}),pEn=/)}
 Math.random=()=>.999
-${get(/(const Aso=\.6,Oso=.*?),Uso=/)};
-${get(/(const wKe=3.5;function Fso.*?const yEn=\{body:.6\})/)}
-;Fso`,ctx)
+${get(/(const Pso=\.6,Fso=.*?),Gso=/)};
+${get(/(const vKe=3.5;function Zso.*?const MEn=\{body:.6\})/)}
+;Zso`,ctx)
 core.oK.absorb=vanilla
 const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
 const sim={squad:[wearer]}
@@ -969,7 +982,7 @@ console.log('Passed all four weapon prices, models, magazines and Mk I through V
   const original=Math.random
   try{
     Math.random=()=>{throw Error('Mod drew from the shared random stream')}
-    for(const seed of [0,27554675,4294967295]) assert.equal(run(seed),run(seed))
+    for(const seed of [0,27560714,4294967295]) assert.equal(run(seed),run(seed))
   }finally{Math.random=original}
   console.log('Passed repeated initialization and squad simulation for three seeds with no shared random draws')
 }

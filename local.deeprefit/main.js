@@ -55,6 +55,7 @@ export default async function setup(api) {
   // Remember which one loaded. Two versions can have the same combat
   // functions while using different files for the loadout editor.
   const known = [
+    ['boot-edMHXMsK.js', 'loadout-view-B4-iiLUR.js'], // 27560714
     ['boot-Bz8EROwG.js', 'loadout-view-UCFFAuNX.js'], // 27554675
     ['boot-6XlmGVVQ.js', 'loadout-view-BDkklfkG.js'], // 27545097
     ['boot-C3iwc6_q.js', 'loadout-view-CXT6gULd.js'],
@@ -109,20 +110,23 @@ export default async function setup(api) {
 // Check the whole set together. A single short name can be reused for
 // an unrelated function in a later build.
 export function equipment(core,guns) {
+  // Build 27560714 moved the combat functions and the ground pickup
+  // module together. Keep the pickup check with its matching layout so
+  // we never wrap a different order when a short name is reused.
   const layouts = [
-    [core.JE,core.JB,core.oS,core.KU,core.fu,core.JD],
+    [core.JF,core.JC,core.oT,core.KV,core.fu,core.JE,core.a18],
+    [core.JE,core.JB,core.oS,core.KU,core.fu,core.JD,core.a17],
     [core.Jn,core.Jk,core.oM,core.KD,core.fr,core.Jm],
     [core.IV,core.IS,core.oK,core.K9,core.fq,core.IU]
   ]
-  for (const [IV,IS,oK,K9,fq,IU] of layouts) {
+  for (const [IV,IS,oK,K9,fq,IU,pickup] of layouts) {
     if (IV !== 44 || ![IS,K9,fq,IU].every(fn=>typeof fn === 'function')) continue
     const hit = oK && Object.getOwnPropertyDescriptor(oK,'absorb')
     if (!hit?.writable || (hit.value !== null && typeof hit.value !== 'function')) continue
     if (IS({atmos:{dark:0}}) !== 1 || !Number.isFinite(IS({atmos:{dark:1}},true))) continue
     return {eq:core.eq,er:core.er,f9:core.f9,f2:core.f2,et:core.et,
       eT:guns,IV,IS,oK,K9,fq,IU,
-      // On builds 27554675 and 27545097, e9 holds the game's soldier orders.
-      orders:core.JE === 44 && typeof core.a17?.takeGear === 'function' ? core.e9 : null}
+      orders:typeof pickup?.takeGear === 'function' ? core.e9 : null}
   }
   throw Error('Beyond Mk III cannot identify this build’s combat and sight functions. Armor and refits were not installed.')
 }

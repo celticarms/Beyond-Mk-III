@@ -9,11 +9,12 @@ import {installCards} from './local.deeprefit/cards.js'
 if (!process.argv[2]) throw Error('Pass the path to Dropnauts resources/app.asar as shown in README.md')
 const asar=fs.readFileSync(process.argv[2])
 const header=JSON.parse(asar.toString('utf8',16,16+asar.readUInt32LE(12)))
-const mod=header.files.dist.files.assets.files['boot-Bz8EROwG.js']
+const mod=header.files.dist.files.assets.files['boot-edMHXMsK.js']
+assert(mod,"This test targets Dropnauts build 27560714")
 const start=8+asar.readUInt32LE(4)+Number(mod.offset)
 const boot=asar.toString('utf8',start,start+mod.size)
-const math=boot.slice(boot.indexOf('function BZ('),boot.indexOf('const zEt=[',boot.indexOf('function BZ(')))
-assert(math.includes('F3e[wwt(t||0,0,2)]'))
+const math=boot.slice(boot.indexOf('function BZ('),boot.indexOf('const CEt=[',boot.indexOf('function BZ(')))
+assert(math.includes('H3e[Mwt(t||0,0,2)]'))
 assert(boot.includes('class="dz-wrow__mk"') && boot.includes('class="dz-fweap"') && boot.includes('class="wi-tip__grid"'))
 const patches=JSON.parse(fs.readFileSync(new URL('./local.deeprefit/data/weapons.json',import.meta.url)))
 const {WDEF:guns,WINFO:info}=Object.fromEntries(patches.map(p=>[p.table,p.add]))
@@ -26,9 +27,9 @@ Object.assign(guns,{
 for(const key of ['shotgun','blast','skip']) info[key]={model:key,kg:4}
 const marks=['I','II','III','IV','V'].map((s,i)=>({name:'Mk '+s,dmg:[1,1.1,1.2,1.3,1.4][i],
   recoil:[1,.85,.7,.6,.5][i]}))
-const context={F3e:marks,cn:guns,_Ze:key=>info[key],LB:{},wwt:(x,a,b)=>Math.max(a,Math.min(b,x))}
+const context={H3e:marks,cn:guns,kZe:key=>info[key],LB:{},Mwt:(x,a,b)=>Math.max(a,Math.min(b,x))}
 const native=vm.runInNewContext(math+';BZ',context)
-const reference=vm.runInNewContext(math.replace('wwt(t||0,0,2)','wwt(t||0,0,4)')+';BZ',{...context})
+const reference=vm.runInNewContext(math.replace('Mwt(t||0,0,2)','Mwt(t||0,0,4)')+';BZ',{...context})
 
 // Only these elements of the game panel are used. Simulate them in memory
 // so the checks can run without a game window or a user profile.

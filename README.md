@@ -1,15 +1,15 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.9.0](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.0/Beyond-Mk-III-0.9.0.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.9.1](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.1/Beyond-Mk-III-0.9.1.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
 
-## 0.9.0
+## 0.9.1
 
-- Added the Augmentation Bay to the Megaship. Build it and open Crew → Special Forces → Augment.
-- Each operator can have one permanent genetic trait and one replaceable implant.
-- Conditioning adds 10 permanent max HP per rank with no rank cap. Rank 1 costs 500 RP and takes 30 seconds. RP cost and recovery time double each rank.
-- Recovery progress saves with the campaign. Operators cannot deploy during treatment.
+- Updated for Dropnauts Steam build 27560714.
+- Fixed startup after the game moved its combat, vision and HUD functions.
+- Updated the loadout editor fallback and restored Mk IV and Mk V weapon pickups on the new build.
+- No changes to armor stats, weapon balance, augmentation costs or save data.
 
 ![Four armor sets and four primary weapons](docs/equipment.png)
 
@@ -53,7 +53,7 @@ Recovery uses campaign time. You can save and reload during treatment. An operat
 
 ## Compatibility
 
-Tested on Dropnauts build **27554675** with mod API 2. After updating, select **Allow code** in Mods and press **Reload mods** before loading a campaign. A local copy takes priority over the Workshop version.
+Tested on Dropnauts build **27560714** with mod API 2. A Steam campaign confirmed all eight armor tiers, five weapon marks, Special Forces and the Augmentation Bay. The combat and pickup checks ran offline. After updating, select **Allow code** in Mods and press **Reload mods** before loading a campaign. A local copy takes priority over the Workshop version.
 
 Augmentation effects, recovery, surplus RP, equipment lighting, armor, sensors, unit portraits, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, augmentations, armor and extra refits require code.
 
@@ -113,7 +113,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.9.0.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.9.1.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, select **Allow code** and press **Reload mods**. Enable only one copy if you also subscribe on Steam.
 

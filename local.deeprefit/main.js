@@ -21,6 +21,8 @@ import {specialForces} from './forces.js'
 import {installCards} from './cards.js'
 import {unitPortraits} from './portraits.js'
 import {equipmentGlow} from './glow.js'
+import {equipment,checkSlots,drawingTools} from './compatibility.js'
+export {equipment}
 
 // These are the names shown to the player. Numbers 6 and 7 stay the same
 // so saves made with the previous names still load the correct armor.
@@ -49,12 +51,29 @@ export default async function setup(api) {
     .concat(performance.getEntriesByType('resource').map(r=>r.name))
   const asset = name => new URL('./assets/'+name, document.baseURI).href
   const find = pattern => files.find(url=>pattern.test(url) && url.startsWith(asset('')))
-  const boot = find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
-  const three = find(/\/three-[\w-]+\.js(?:\?.*)?$/)
-  // With an empty download list, try the boot files we have tested.
-  // Remember which one loaded. Two versions can have the same combat
-  // functions while using different files for the loadout editor.
+  let boot = find(/\/boot-[\w-]+\.js(?:\?.*)?$/)
+  let three = find(/\/three-[\w-]+\.js(?:\?.*)?$/)
+  // A busy startup can evict the first downloads from the resource list.
+  // Read filenames from the game's own local entry script in that case.
+  // Only accept sibling assets. No code from the text is executed here.
+  if (!boot || !three) {
+    const entry = find(/\/main-[\w-]+\.js$/)
+    if (entry && entry.startsWith(asset('main-'))) {
+      try {
+        const source = await (await fetch(entry)).text()
+        const linked = kind => {
+          const names = new Set([...source.matchAll(/["']\.\/((boot|three)-[\w-]+\.js)["']/g)]
+            .filter(match=>match[2]===kind).map(match=>match[1]))
+          if (names.size===1) return asset([...names][0])
+        }
+        boot ||= linked('boot')
+        three ||= linked('three')
+      } catch { /* Older builds can still use the list below. */ }
+    }
+  }
+  // Only try known files when the game supplied no name.
   const known = [
+    ['boot-CrqmEBoS.js', 'loadout-view-MbyrYM6e.js'], // 27638004
     ['boot-edMHXMsK.js', 'loadout-view-B4-iiLUR.js'], // 27560714
     ['boot-Bz8EROwG.js', 'loadout-view-UCFFAuNX.js'], // 27554675
     ['boot-6XlmGVVQ.js', 'loadout-view-BDkklfkG.js'], // 27545097
@@ -75,7 +94,9 @@ export default async function setup(api) {
     }
     if (!core) throw Error('Beyond Mk III could not load the game equipment module. Check the game build.')
   }
-  const models = await import(three || asset('three-DNGhLaq4.js'))
+  let models
+  try { models = await import(three || asset('three-DNGhLaq4.js')) }
+  catch { /* All gear still works without the 3D renderer. */ }
   // Load the game's own equipment editor only when the player needs it.
   // The first kit can be opened before the editor has been downloaded.
   // Look up its filename in the game's list of modules available on demand.
@@ -89,7 +110,9 @@ export default async function setup(api) {
     } catch { /* Older game versions can use the matching filename below. */ }
     const fallback = editorFile || 'loadout-view-CXT6gULd.js'
     const path = loaded || asset(listed ? listed.slice('assets/'.length) : fallback)
-    return (await import(path)).a
+    const editors = [...new Set(Object.values(await import(path)).filter(v=>
+      typeof v?.openLoadout==='function' && typeof v.loadoutOpen==='function' && typeof v.act==='function'))]
+    return editors.length===1 ? editors[0] : null
   }
   // Read the same local recipes the game uses for all four weapons.
   // A missing recipe should only cost us its glow, never the other gear.
@@ -106,31 +129,6 @@ export default async function setup(api) {
   install(api, equipment(core,guns), models, loadEditor, recipes)
 }
 
-// Game updates can rename the combat, sight and HUD functions.
-// Check the whole set together. A single short name can be reused for
-// an unrelated function in a later build.
-export function equipment(core,guns) {
-  // Build 27560714 moved the combat functions and the ground pickup
-  // module together. Keep the pickup check with its matching layout so
-  // we never wrap a different order when a short name is reused.
-  const layouts = [
-    [core.JF,core.JC,core.oT,core.KV,core.fu,core.JE,core.a18],
-    [core.JE,core.JB,core.oS,core.KU,core.fu,core.JD,core.a17],
-    [core.Jn,core.Jk,core.oM,core.KD,core.fr,core.Jm],
-    [core.IV,core.IS,core.oK,core.K9,core.fq,core.IU]
-  ]
-  for (const [IV,IS,oK,K9,fq,IU,pickup] of layouts) {
-    if (IV !== 44 || ![IS,K9,fq,IU].every(fn=>typeof fn === 'function')) continue
-    const hit = oK && Object.getOwnPropertyDescriptor(oK,'absorb')
-    if (!hit?.writable || (hit.value !== null && typeof hit.value !== 'function')) continue
-    if (IS({atmos:{dark:0}}) !== 1 || !Number.isFinite(IS({atmos:{dark:1}},true))) continue
-    return {eq:core.eq,er:core.er,f9:core.f9,f2:core.f2,et:core.et,
-      eT:guns,IV,IS,oK,K9,fq,IU,
-      orders:typeof pickup?.takeGear === 'function' ? core.e9 : null}
-  }
-  throw Error('Beyond Mk III cannot identify this build’s combat and sight functions. Armor and refits were not installed.')
-}
-
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
@@ -139,23 +137,46 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
   // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
   // expect, so a saved number doesn't point to the wrong piece of gear.
-  if (![marks,suits,zones,plates].every(Array.isArray) ||
-      marks.length !== 3 || marks[2].dmg !== 1.2 || marks[2].recoil !== .7 ||
-      suits.length !== 4 || suits[3]?.cost !== 32 || zones.length !== 4 ||
-      zones[3]?.torso !== 5 || typeof combine !== 'function' || !guns?.rifle ||
-      !plates[0] || !plates[3]?.zones ||
-      [marks,suits,zones].some(a => !Object.isExtensible(a) ||
-        !Object.getOwnPropertyDescriptor(a,'length').writable)) {
-    throw Error('Beyond Mk III needs the original equipment slots. Check for a game update or another mod that adds armor or marks.')
+  checkSlots(marks,suits,zones,plates,combine,guns)
+
+  // A thrown hook disables the entire mod in Dropnauts. Keep independent
+  // visual effects separate and report a failed one only once. Checks that
+  // protect equipment slot numbers above are intentionally mandatory.
+  const disabled = new Set()
+  function unavailable(name,error) {
+    if (disabled.has(name)) return
+    disabled.add(name)
+    api.warn?.(name+' unavailable',error ? String(error) : 'Missing or ambiguous game function')
   }
-  if (!['a2','ac','v','J','B','K','w','C','e','F'].every(key=>typeof T?.[key] === 'function')) {
-    throw Error('Beyond Mk III cannot find the model and thermal drawing tools in this game build.')
+  function optional(name,fn) {
+    if (!fn) unavailable(name)
+    return (...args)=>{
+      if (disabled.has(name)) return
+      try { return fn(...args) }
+      catch (error) { unavailable(name,error) }
+    }
   }
 
-  // Section 9 builds the 3D armor. We call dress to put it on each wearer.
-  const lights = equipmentGlow(T,recipes)
-  const dress = battlefieldArmor(T,lights)
-  const portraits = unitPortraits()
+  if (!combat) unavailable('Powered damage reduction and Atlas shields')
+  if (!orders) unavailable('Mk IV/V ground pickups')
+  let nightReady = range===44 && !!visibility && !!adjustSight
+  if (!nightReady) unavailable('Extended night vision')
+  const drawLabel = optional('Radar label',label && hudTop && ((ctx,text,game)=>
+    label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',{size:10,weight:700})))
+
+  T = drawingTools(T)
+  const has = (...keys) => keys.every(key=>typeof T[key]==='function')
+  const glow = has('e','F','C','v','ac') && T.ad===2 && equipmentGlow(T,recipes)
+  const lights = {
+    armor:optional('Suit lights',glow && glow.armor),
+    watch:optional('Weapon lights',glow && has('a5','c','B') && glow.watch)
+  }
+  const dress = optional('Battlefield armor models',has('J','C','K','w','e','F','v') && battlefieldArmor(T,lights))
+  let paintPortraits
+  const portraits = optional('Unit portraits',game=>{
+    paintPortraits ??= unitPortraits()
+    paintPortraits(game)
+  })
 
   // 2. Powered armor
   // Remember each wearer's normal bleeding and suppression rules so we
@@ -208,7 +229,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
 
     // Count mission seconds. If a tick crosses the five-second mark,
     // only the part after that mark goes toward filling the shield.
-    if (!(dt > 0) || u.downed || u.hp <= 0) return
+    if (disabled.has('Powered damage reduction and Atlas shields') || !(dt > 0) || u.downed || u.hp <= 0) return
     const charging = Math.max(0,dt-pack.wait)
     pack.wait = Math.max(0,pack.wait-dt)
     pack.charge = Math.min(capacity,pack.charge + charging * rate)
@@ -221,14 +242,13 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     // Each connected suit, mast, vehicle or drone counts once. Keep the
     // link status visible during daylight as well as at night.
     const link = radars.get(game)
-    if (link && typeof label === 'function' && typeof hudTop === 'function') {
-      const night = game.atmos?.dark > 0 ? ' · NIGHT VISION 100%' : ''
+    if (link && label && hudTop) {
+      const night = !disabled.has('Extended night vision') && game.atmos?.dark > 0 ? ' · NIGHT VISION 100%' : ''
       const text = atlasName.toUpperCase()+' · RADAR '+atlas.radar+' m · '+link.sources.length+' ONLINE'+night
-      label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',
-        {size:10,weight:700})
+      drawLabel(ctx,text,game)
     }
     for (const u of game.squad || []) {
-      const pack = u[power]
+      const pack = !disabled.has('Powered damage reduction and Atlas shields') && u[power]
       if (!pack || !active(u) || u.mesh?.visible === false ||
           (pack.charge === capacity && !u.selected)) continue
       const screen = game.pr.worldToScreen(u.pos)
@@ -250,7 +270,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // The game loads its damage rules when combat starts. Wait until they're
   // ready and add the suits' protection once so the bonus can't stack.
   const wrapped = new WeakSet()
-  function bindCombat() {
+  const bindCombat = optional('Powered damage reduction and Atlas shields',()=>{
     const absorb = combat?.absorb
     if (typeof absorb !== 'function' || wrapped.has(absorb)) return
 
@@ -278,7 +298,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
     wrapped.add(reinforced)
     combat.absorb = reinforced
-  }
+  })
 
   // Check the suit whenever the game updates a squad member. This also
   // covers Dropnauts who were already wearing Specter in a saved mission.
@@ -359,7 +379,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // just as they would at noon. Specter keeps its usual goggles.
   const daylight = game => Math.max(0,1-(game.atmos?.stormCut || 0))
   function sight(game) {
-    if (!game?.squad || (!game.atmos?.dark && visibility(game) > .985)) return null
+    if (!nightReady || !game?.squad || (!game.atmos?.dark && visibility(game) > .985)) return null
     const normal = visibility(game,true)
     return game.squad.filter(active).map(u=>{
       const factor = u.armour === 7 ? daylight(game) : normal
@@ -372,7 +392,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // If goggles give 80% range, multiplying by 1 / 0.8 restores 100%.
   // The gun's maximum range hasn't changed.
   function nightSight(game,u) {
-    if (!game?.atmos?.dark || u?.armour !== 7 || !active(u)) return 1
+    if (!nightReady || !game?.atmos?.dark || u?.armour !== 7 || !active(u)) return 1
     const factor = visibility(game,true)
     return factor > 0 && factor < 1 ? Math.max(1,daylight(game)/factor) : 1
   }
@@ -382,7 +402,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // holds the glow you see on screen and the time it should disappear.
   const scans = new WeakMap()
   const radars = new WeakMap()
-  const heat = heatSignatures(T)
+  const heat = optional('Thermal glow',has('a2','ac','v') && heatSignatures(T))
 
   // Remove the glows from the enemy models and forget the old scan times.
   function clearContacts(game) {
@@ -577,7 +597,9 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
         if (!canGlow(t)) continue
         let contact = contacts.get(t)
         if (!contact) {
-          contact = {glow:heat(t), until:0}
+          const glow = heat(t)
+          if (!glow) continue
+          contact = {glow, until:0}
           contacts.set(t,contact)
         }
         contact.until = now + .5
@@ -663,7 +685,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Only restore the higher mark after that exact weapon leaves the ground.
   // The game can replace its order handlers when a new mission starts.
   const pickupHandlers = new WeakSet()
-  function bindPickup() {
+  const bindPickup = optional('Mk IV/V ground pickups',()=>{
     const take = orders?.takeGear
     if (typeof take !== 'function' || pickupHandlers.has(take) ||
         !Object.getOwnPropertyDescriptor(orders,'takeGear')?.writable) return
@@ -682,7 +704,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     }
     pickupHandlers.add(takeGear)
     orders.takeGear = takeGear
-  }
+  })
 
   // 6. Keeping the squad's gear up to date
   // When a loadout changes, check each friendly Dropnaut's weapon,
@@ -738,8 +760,11 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     // until every existing soldier has switched to the new version.
     variants = new WeakMap()
     if (game) refresh(game)
-  })
-  api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset, sight,
+  },disabled)
+  const spotHeat = optional('Thermal detection',thermal)
+  const scanRadar = optional('Linked radar',sweep)
+  api.registerSystem({name:'refits', siteLoaded:reset, liveRestore:reset,
+    sight:optional('Extended night vision',sight),
     aboard(game) { lights.watch(null); clearContacts(game) },
     campaignLoaded:forces.loaded, shipTabs:forces.tabs, init(game) {
       activeGame = game
@@ -748,14 +773,18 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       forces.sync(game?.campaign,game)
       bindPickup()
     },
-    hud, minimap,
-    update(game,dt) { refresh(game,dt); thermal(game); sweep(game) },
+    hud:optional('Shield display',hud), minimap:optional('Radar map',minimap),
+    update(game,dt) { refresh(game,dt); spotHeat(game); scanRadar(game) },
     campaignUpdate(c, dt, game) {
       if(game?.campaign===c)forces.tick(game,dt)
       forces.sync(c,game)
       refresh(game)
     }})
-  adjustSight(nightSight)
+  if (nightReady) {
+    const adjust = optional('Extended night vision',nightSight)
+    try { adjustSight((game,u)=>adjust(game,u) ?? 1) }
+    catch (error) { nightReady=false; unavailable('Extended night vision',error) }
+  }
 
   // 7. Upgrade prices and stats
   // Weapon costs are in supply per step. Going from Mk III to Mk V costs
@@ -780,8 +809,8 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   // Use the same armor and plate calculation for the viewer and combat.
   if (typeof document !== 'undefined') {
     const implantFor = u => u && forces.medical(u).implant
-    watchLoadout(combine,plates,uid => implantFor(activeGame?.squad?.find(u=>String(u?.id)===uid)))
-    installCards(guns,marks,api.getTable('WINFO'),() => activeGame,implantFor)
+    optional('Loadout overlay',()=>watchLoadout(combine,plates,uid => implantFor(activeGame?.squad?.find(u=>String(u?.id)===uid)),!!combat,nightReady))()
+    optional('Weapon cards',()=>installCards(guns,marks,api.getTable('WINFO'),() => activeGame,implantFor))()
     // Paused games have no simulation tick after applying a loadout.
     // Wait for the purchase to finish before reading the soldier's suit.
     document.addEventListener('click',event=>{
@@ -1345,7 +1374,7 @@ function buildAtlas(panel,finish) {
 // The game draws Hardshell for anything above its original armor limit.
 // Read the actual suit from the preview so trying on gear, applying it
 // and switching to another Dropnaut all show the right protection.
-function watchLoadout(combine,plates,implantFor) {
+function watchLoadout(combine,plates,implantFor,shield=true,night=true) {
   const selector = 'canvas[data-lo-doll][data-drawn]'
   const watched = new WeakSet()
   // A modded gun name contains a colon, which is also the separator
@@ -1374,12 +1403,12 @@ function watchLoadout(combine,plates,implantFor) {
         const content = '<b>'+pct+'%</b>'
         const title = pace.querySelector('i')?.outerHTML || ''
         if (pace.innerHTML !== title+content) pace.innerHTML = title+content
-        if (suit!==7) tag?.remove()
+        if (suit!==7 || !shield) tag?.remove()
         else if (!tag) {
           const extra = document.createElement('span')
           extra.dataset.atlas = ''
           extra.title = 'Recharges '+atlas.rate+' points per second after '+atlas.delay+
-            ' seconds without a hit. Full night vision, '+atlas.thermal+' m thermal and '+
+            ' seconds without a hit. '+(night?'Full night vision, ':'')+atlas.thermal+' m thermal and '+
             atlas.radar+' m linked radar. Suits, powered masts, crewed vehicles and drones share targets '+
             'with the whole squad every '+atlas.sweep+' seconds.'
           extra.innerHTML = '<i>Shield</i><b style="color:#75def1">'+atlas.capacity+'</b>'

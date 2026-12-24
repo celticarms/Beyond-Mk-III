@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import setup, {equipment,install} from './local.deeprefit/main.js'
-if (!process.argv[2]) throw Error('Pass the path to Dropnauts resources/app.asar as shown in README.md')
-const b=fs.readFileSync(process.argv[2])
+const gameFile=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
+const b=fs.readFileSync(gameFile || 'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const h=JSON.parse(b.toString('utf8',16,16+b.readUInt32LE(12)))
 const entries=h.files.dist.files.assets.files
 function source(prefix){
@@ -14,33 +14,33 @@ function source(prefix){
 const s=source('boot-')
 // The game changes its private names between builds. Extract the functions
 // from the installed game so changes to the actual math fail these tests.
-assert(entries['boot-edMHXMsK.js'],'This test runner targets Dropnauts build 27560714')
-const bindings=['cn as eT','H3e as eq','N5 as er','XC as f9','iea as f2','ku as et',
- 'JYt as JC','ZYt as JF','es as oT','Y$n as KV','Wl as fu','A5r as JE',
- 'mJ as hX','Zso as p9','_Ke as pn']
+assert(entries['boot-CrqmEBoS.js'],'This test runner targets Dropnauts build 27638004')
+const bindings=['un as eX','vSe as eu','k5 as ev','WU as fd','ipa as f6','Fu as ex',
+ 'ksn as KW','_sn as KZ','ss as pi','KUn as Md','ec as fy','TRr as KY',
+ 'Ree as ia','hmo as pA','dJe as pO']
 const exportsByName=s.slice(s.lastIndexOf('export{')+7).split('}')[0].split(',')
 for(const binding of bindings) assert(exportsByName.includes(binding),'Missing game export '+binding)
 const view=source('loadout-view-')
 assert(view.includes('E.map(')&&view.includes('Q.map('))
-const get=r=>assertMatch(s.match(r))
+const get=r=>{const m=s.match(r);assert(m,"Missing native code "+r);return m[1]}
 function assertMatch(m){assert(m,'Game code changed. Check the matching build before using this test.');return m[1]}
 const ctx=vm.createContext({})
 const core=vm.runInContext(`
-const H3e=${get(/H3e=(\[.*?\]),mJ=/)},XC=${get(/const XC=(\[.*?\]),_En=/)},
-N5=${get(/const N5=(\[.*?\]),y5=/)},ku=${get(/,ku=(\[.*?\]);ku.map/)},
-rifle=${get(/gEn=\{rifle:(\{.*?\}),smg:/)},$un=new Map,Ly={},
-d_e=${get(/,d_e=(\(e,t,n\)=>Math.max\(t,Math.min\(n,e\)\)),Kv=/)},
-mJ=${get(/,mJ=(e=>H3e\[.*?\]),bEn=/)}
-${get(/(function iea\(.*?\})const lea/)}
-${get(/(function _Ke\(.*?\})const nH/)}
-${get(/(const es=\{on:!1,frame:0,fire:null,absorb:null,.*?\}),mae=/)}
-${get(/(const eye=\[\],JKs=\.35;function Y\$n\(.*?\}function QKs\(.*?\})function kx/)}
-;({eq:H3e,er:N5,f9:XC,f2:iea,et:ku,eT:{rifle},mY:mJ,SHe:_Ke,
-   oK:es,K9:Y$n,callbacks:eye,sightModifier:QKs})`,ctx,{timeout:1000})
+const vSe=${get(/vSe=(\[.*?\]),Ree=/)},WU=${get(/const WU=(\[.*?\]),\$Fn=/)},
+k5=${get(/const k5=(\[.*?\]),s5=/)},Fu=${get(/,Fu=(\[.*?\]);Fu.map/)},
+rifle=${get(/MFn=\{rifle:(\{.*?\}),smg:/)},Lyn=new Map,yb={},
+Fke=${get(/,Fke=(\(e,t,n\)=>Math.max\(t,Math.min\(n,e\)\)),Dk=/)},
+Ree=${get(/,Ree=(e=>vSe\[.*?\]),TFn=/)}
+${get(/(function ipa\(.*?\})const lpa/)}
+${get(/(function dJe\(.*?\})const oW/)}
+${get(/(const ss=\{on:!1,frame:0,fire:null,absorb:null,.*?\}),Xie=/)}
+${get(/(const wwe=\[\],Jao=\.35;function KUn\(.*?\}function Qao\(.*?\})function U5/)}
+;({eq:vSe,er:k5,f9:WU,f2:ipa,et:Fu,eT:{rifle},mY:Ree,SHe:dJe,
+   oK:ss,K9:KUn,callbacks:wwe,sightModifier:Qao})`,ctx,{timeout:1000})
 const T=await import('data:text/javascript;base64,'+Buffer.from(source('three-')).toString('base64'))
-core.IV=Number(get(/ZYt=(\d+),/))
-core.IS=vm.runInNewContext('const '+get(/(Pwe=[.\d]+,YYt=[.\d]+,pIe=[.\d]+),GKs=/)+';'+
-  get(/(function JYt\(.*?\})const nmr/)+';JYt',{pue:false,Oh:()=>1})
+core.IV=Number(get(/_sn=(\d+),/))
+core.IS=vm.runInNewContext('const '+get(/(pke=[.\d]+,wsn=[.\d]+,RFe=[.\d]+),Gao=/)+';'+
+  get(/(function ksn\(.*?\})const x4r/)+';ksn',{ype:false,Qp:()=>1})
 let hooks
 const orders={},fields={},catalog={},cards={}
 const api={registerSystem(h){hooks=h},log:console.log,
@@ -59,24 +59,39 @@ const api={registerSystem(h){hooks=h},log:console.log,
       Object.assign(core.eT[key],values)
     }
   }}
-const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JF:core.IV,JC:core.IS,
-  oT:core.oK,KV:core.K9,fu:()=>{},JE:()=>0}
-assert.throws(()=>equipment({...live,oT:null},core.eT),/combat and sight/)
-assert.throws(()=>equipment({...live,JF:43},core.eT),/combat and sight/)
-assert(exportsByName.includes('wh as e9') && exportsByName.includes('Vbr as a18'))
+// Use the game's own functions with different export letters. Alias
+// changes should be harmless. A missing optional function should stay off.
+const namespace=values=>Object.assign(Object.create(null),values)
 const handlers={}
-const selected=equipment({...live,e9:handlers,a18:{takeGear(){}}},core.eT)
+const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JF:core.IV,JG:.08,JH:.35,JC:core.IS,
+  oT:core.oK,KV:core.K9,
+  q4:vm.runInNewContext('('+get(/(function U5\(.*?\})function ero/)+')'),
+  fu:vm.runInNewContext('('+get(/(function ec\(.*?\})const e2o=/)+')'),
+  JE:vm.runInNewContext(get(/,TRr=(.*?),K3e=/),{Y4t:{bottom:0}}),
+  a0M:namespace({COMBAT:core.oK,ORDER_HANDLERS:handlers,WEAPONS:core.eT}),
+  a18:namespace({takeGear(){},dropGear(){},orderTakeGear(){}}),
+  oM:namespace({MK:core.eq,ARMOUR_ZONES:core.f9,zonesOf:core.SHe})}
+assert(exportsByName.includes('Bp as ed') && exportsByName.includes('L$r as a2_'))
+assert(s.includes('Bp.takeGear=(s,o,a)=>gjo(s,o,a)') && s.includes('takeGear:srs,'))
+const selected=equipment(live,core.eT)
 assert.equal(selected.orders,handlers)
-// The HUD helper now occupies the old range slot. Do not mix the new
-// combat functions with the old pickup module, even if both are present.
-const previous={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,
-  JE:core.IV,JB:core.IS,oS:core.oK,KU:core.K9,fu:live.fu,JD:live.JE,
-  e9:handlers,a17:{takeGear(){}}}
-assert.equal(equipment(previous,core.eT).orders,handlers)
-assert.equal(equipment({...live,e9:handlers,a17:previous.a17},core.eT).orders,null)
-assert.throws(()=>equipment({...previous,JE:live.JE},core.eT),/combat and sight/)
-assert(s.includes('wh.takeGear=(s,o,a)=>PRo(s,o,a)') && s.includes('takeGear:qYn,'))
-console.log('Passed current and previous combat layouts and rejected mismatched pickup modules')
+assert.equal(selected.K9,core.K9)
+assert.equal(selected.IS,core.IS)
+assert.equal(selected.IV,44)
+assert.equal(selected.fq,live.fu)
+assert.equal(selected.IU,live.JE)
+assert.equal(selected.f2,core.f2)
+const previous=Object.fromEntries(Object.entries(live).map(([key,value])=>['moved_'+key,value]))
+assert.deepEqual(equipment(previous,core.eT),selected)
+assert.equal(equipment({...live,a18:null},core.eT).orders,null)
+assert.equal(equipment({...live,JF:43},core.eT).IV,undefined)
+assert.equal(equipment({...live,JF:null,KZ:44,K_:.08,K$:.35},core.eT).IV,44)
+assert.equal(equipment({...live,decoy:44},core.eT).IV,undefined)
+assert.equal(equipment({...live,oT:null,a0M:null},core.eT).oK,null)
+assert.equal(equipment({...live,JC:()=>{throw Error('Do not call me')}},core.eT).IS,undefined)
+assert.equal(equipment({...live,KV:()=>{throw Error('Do not call me')}},core.eT).K9,undefined)
+assert.equal(equipment({...live,decoy:structuredClone(live.er)},core.eT).er,undefined)
+console.log('Passed renamed exports, unrelated functions and ambiguity checks')
 // Test the URL selection in the production setup function. Route its imports
 // to an in-memory module map, so this test never reads a user profile or
 // downloads anything. The file list comes from the installed build.
@@ -90,8 +105,8 @@ console.log('Passed current and previous combat layouts and rejected mismatched 
   assert(JSON.parse(listed).includes('assets/'+editorFile))
   assert(view.includes('openLoadout:') && view.includes('loadoutOpen:') && view.includes('act:'))
   assert.match(view,/export\{\w+ as a,/)
-  const editor={}
-  const bootUrl=url('boot-edMHXMsK.js'), threeURL=url('three-DNGhLaq4.js')
+  const editor={openLoadout(){},loadoutOpen(){},act(){}}
+  const bootUrl=url('boot-CrqmEBoS.js'), threeURL=url('three-DNGhLaq4.js')
   const editorURL=url(editorFile)
   const modules=new Map([[bootUrl,live],[threeURL,T],[editorURL,{a:editor}]])
   // First open via lazy-parts, previously loaded editor, and empty preload cache.
@@ -118,16 +133,48 @@ console.log('Passed current and previous combat layouts and rejected mismatched 
   }
   console.log('Passed startup and editor module selection for first open, cached assets and empty cache')
 
+  // Use a renamed game entry point with an empty performance cache.
+  // The loader must ignore unrelated URLs and cope without Three.
+  {
+    const mainUrl=url('main-updated.js'), bootName='boot-repacked.js', missing='three-unavailable.js'
+    const calls=[], fetches=[]
+    let openEditor
+    const environment={
+      document:{baseURI:'file:///dist/index.html',
+        querySelectorAll:()=>[{src:'https://example.invalid/assets/boot-wrong.js'},{src:mainUrl}],
+        getElementById:()=>({textContent:listed})},
+      performance:{getEntriesByType:()=>[]},URL,equipment,
+      fetch:async path=>{fetches.push(path);return {text:async()=>'["./'+bootName+'","./'+missing+'","../boot-wrong.js"]'}},
+      loadModule:async path=>{
+        calls.push(path)
+        if(path===url(bootName))return previous
+        if(path===editorURL)return {renamed:editor}
+        throw Error('Missing 3D module')
+      },
+      install(api,bindings,three,loadEditor){
+        assert.equal(bindings.oK,core.oK);assert.equal(three,undefined)
+        openEditor=loadEditor
+      }
+    }
+    const start=vm.runInNewContext('('+setup.toString().replaceAll('import(','loadModule(')+')',environment)
+    await start({getTable:()=>core.eT})
+    assert.equal(await openEditor(),editor)
+    assert.deepEqual(fetches,[mainUrl])
+    assert.deepEqual(calls,[url(bootName),url(missing),editorURL])
+    console.log('Passed renamed local entry script and editor with missing renderer and cold cache')
+  }
   // Previous builds used a different combat layout. No build can
   // identify the editor from those exports alone. Simulate each file
   // list without actually importing an older copy of the game.
+  const lastBoot=url('boot-edMHXMsK.js'), lastEditor=url('loadout-view-B4-iiLUR.js')
   const olderBoot=url('boot-Bz8EROwG.js'), olderEditor=url('loadout-view-UCFFAuNX.js')
   const firstBoot=url('boot-6XlmGVVQ.js'), firstEditor=url('loadout-view-BDkklfkG.js')
   for(const [cached,expected] of [
     [[bootUrl+'?rev=1'],[bootUrl+'?rev=1',threeURL,editorURL]],
+    [[lastBoot],[lastBoot,threeURL,lastEditor]],
     [[olderBoot],[olderBoot,threeURL,olderEditor]],
-    [[],[bootUrl,olderBoot,threeURL,olderEditor]],
-    [[],[bootUrl,olderBoot,firstBoot,threeURL,firstEditor]]
+    [[],[bootUrl,lastBoot,olderBoot,threeURL,olderEditor]],
+    [[],[bootUrl,lastBoot,olderBoot,firstBoot,threeURL,firstEditor]]
   ]){
     const layout=expected.at(-1)===editorURL?live:previous
     const available=new Map([[expected.at(-3),layout],[threeURL,T],[expected.at(-1),{a:editor}]])
@@ -152,7 +199,79 @@ console.log('Passed current and previous combat layouts and rejected mismatched 
   console.log('Passed editor fallback for current and previous boot files when the lazy module list is missing')
 
 }
-assert.throws(()=>install(api,selected,{}),/model and thermal/)
+// Check that an unavailable optional feature doesn't take the rest of
+// the script down. None of these disposable tables are used by the game.
+{
+  const isolated = (overrides={},models=T) => {
+    const warnings=[]
+    let system
+    const definitions=JSON.parse(fs.readFileSync('local.deeprefit/data/weapons.json')).find(row=>row.table==='WDEF').add
+    const scratchGuns={...core.eT,...definitions}
+    const localAPI={...api,log(){},patchTable({patch}){
+      for(const [key,values] of Object.entries(patch))Object.assign(scratchGuns[key],values)
+    },warn:name=>warnings.push(name),registerSystem(h){system=h},
+      registerCampaignField:name=>'mod:local.deeprefit:'+name, registerOrder:(_name,f)=>f}
+    const tables={...selected,eT:scratchGuns,eq:structuredClone(selected.eq),er:structuredClone(selected.er),
+      f9:structuredClone(selected.f9),et:structuredClone(selected.et),
+      f2:(n,k)=>tables.f9[n], oK:{absorb:(_u,n)=>n},K9(){},...overrides}
+    install(localAPI,tables,models)
+    return {tables,warnings,system}
+  }
+  for (const key of ['eq','er','f9','et']){
+    for (const corrupt of [arr=>arr.reverse(),arr=>{delete arr[1]},arr=>arr.splice(1,1)]){
+      const bad=structuredClone(selected[key])
+      corrupt(bad)
+      assert.throws(()=>isolated({[key]:bad}),/original equipment slots/)
+    }
+  }
+  for (const key of ['eq','er','f9'])assert.throws(()=>isolated({[key]:Object.freeze([...selected[key]])}),/original equipment slots/)
+  assert.equal(selected.eq.length,3)
+  assert.equal(selected.er.length,4)
+  console.log('Passed invalid, missing, reordered, duplicate and read-only slot checks')
+
+  const subject=()=>({id:3,side:'friendly',armour:6,hp:175,maxHp:175,bleed:0,suppressed:0,gunMk:4,
+    weaponKey:'rifle',w:core.eT.rifle,body:{upper:new T.J()},pos:{x:0,z:0}})
+  const room='local.deeprefit:augmentationBay',key='mod:local.deeprefit:forces'
+  const ship={supply:500,hub:{slots:{a:{type:room,state:'built'}}}}
+  const scratch=isolated({oK:null,orders:null,K9:null,IU:null},{})
+  const person=subject(), target={side:'hostile',pos:{x:2,z:0},mesh:new T.J()}
+  const game={campaign:{[key]:{mode:'standard',roster:[3]},ship},time:1,squad:[person],enemies:[target],nav:{los:()=>true}}
+  const {system,warnings,tables}=scratch
+  assert.equal(tables.er.length,8);assert.equal(tables.eq.length,5)
+  system.init(game);system.liveRestore(game);system.update(game,.1)
+  assert.equal(person.zones.torso,10)
+  assert.equal(person.body.upper.children.length,0)
+  assert.equal(target.revealedUntil,1.5);assert.equal(target.mesh.children.length,0)
+  assert(Math.abs(person.w.dmg*1.2-core.eT.rifle.dmg*1.4)<1e-6)
+  assert.match(system.shipTabs(game)[0].html(),/Unavailable on this build/)
+  assert.match(system.shipTabs(game)[0].html(),/Augmentation Bay/)
+  assert.match(system.shipTabs(game)[0].html(),/Mk IV\/V ground pickups/)
+  assert(warnings.length>0);assert.equal(new Set(warnings).size,warnings.length)
+  console.log('Passed missing renderer, combat, pickup and sight checks with working refits, spotting and roster')
+
+  // A broken sight callback must be disabled after one error, without
+  // hiding the other checks or multiplying a soldier's damage twice.
+  let calls=0,modifier
+  const renamed=isolated({},Object.fromEntries(Object.entries(T).map(([k,v])=>['renamed_'+k,v])))
+  assert(!renamed.warnings.some(m=>m.includes('lights')||m.includes('models')))
+  const visual=isolated({IS(){calls++;throw Error('changed visibility')},K9(fn){modifier=fn}},
+    Object.fromEntries(Object.entries(T).filter(([k])=>k!=='ac').map(([k,v])=>['renamed_'+k,v])))
+  const atlas=subject()
+  atlas.armour=7
+  const scene={...game,squad:[atlas],atmos:{dark:1},enemies:[]}
+  visual.system.init(scene);visual.system.update(scene,.1)
+  assert(atlas.body.upper.children.length>0)
+  assert.equal(modifier(scene,atlas),1)
+  assert.equal(modifier(scene,atlas),1)
+  assert.equal(calls,1)
+  assert.equal(visual.tables.oK.absorb(atlas,50,null,scene,{zone:'torso'}),0)
+  assert.equal(atlas['mod:local.deeprefit:vanguard'].charge,270)
+  assert(visual.warnings.some(m=>m.includes('Suit lights')))
+  assert(!visual.warnings.some(m=>m.includes('armor models')))
+  console.log('Passed missing shaders, renamed 3D tools, shield protection and single-failure isolation')
+}
+
+assert.throws(()=>install(api,{...selected,er:[...selected.er,{}]},T),/original equipment slots/)
 assert.equal(hooks,undefined)
 assert.equal(core.callbacks.length,0)
 const lightRecipes=['plasmaRifle','railgun','minigun','heavySniper'].map(key=>JSON.parse(fs.readFileSync('local.deeprefit/props/'+key+'.json')))
@@ -160,7 +279,7 @@ install(api,selected,T,undefined,lightRecipes)
 assert.throws(()=>install(api,core,T))
 assert.equal(core.callbacks.length,1)
 const sightMultiplier=core.sightModifier
-console.log('Passed 27560714 equipment bindings, duplicate install and missing component checks')
+console.log('Passed 27638004 equipment bindings, duplicate install and missing component checks')
 {
   const scene=new T.aC()
   const add=key=>{
@@ -231,9 +350,9 @@ console.log('Passed damage, recoil, zone protection, plates, downgrade, sidearm 
 // ammo refill. The test replaces only graphics, messages and pathfinding.
 {
   const native=vm.runInNewContext(
-    get(/(function kue\(.*?\})const Qmr=/)+'\n'+
-    get(/(function PRo\(.*?function qYn\(.*?\})function FRo/)+
-    ';PRo',{cn:core.eT,rzt(){},p(){},oLt(){},Fw(){},sLt(){}})
+    get(/(function zpe\(.*?\})const zSr=/)+'\n'+
+    get(/(function gjo\(.*?function srs\(.*?\})function yjo/)+
+    ';gjo',{un:core.eT,jEt(){},h(){},sPt(){},T_(){},nPt(){}})
   for(const mk of [0,1,2,3,4]){
     const item={key:'rifle',mk,x:0,z:0}
     const pick={side:'friendly',pos:{x:0,z:0},weaponKey:'old',gunMk:1,fireMode:'single',
@@ -271,9 +390,9 @@ restored.armour=1
 hooks.update({squad:[restored]})
 assert.equal(restored.zones,undefined)
 const combat=source('combat-system-')
-const refitSource=assertMatch(combat.match(/(function P\(e,t,s\)\{if\(!e\?\.ship.*?function C\(e,t,s\).*?\})He\("combat.refit"/))
-const purchase=vm.runInNewContext(refitSource+';C',{
-  h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,L:()=>null,I:null,i:key=>key
+const refitSource=assertMatch(combat.match(/(function H\(e,t,s\)\{if\(!e\?\.ship.*?function I\(e,t,s\).*?\})Ce\("combat.refit"/))
+const purchase=vm.runInNewContext(refitSource+';I',{
+  h:core.eq,R:hub=>hub.ready,v:(_,row)=>row.cost,C:()=>null,L:null,i:key=>key
 })
 const campaign={ship:{supply:150,hub:{ready:false}}}
 const recruit={gunMk:2}
@@ -613,7 +732,7 @@ hooks.update(team)
 for(const limb of Object.values(legs)) assert.equal(limb.children.length,0)
 const parts=source('loadout-parts-')
 assert(parts.includes('[o.weapon,o.mk,o.armour,'))
-const draw=vm.runInNewContext(parts.slice(parts.indexOf('function H(o,t,s='),parts.indexOf('const X=(o,t,s)'))+';H',{S:{w:64,h:100},O:()=>null,L:{},U:{}})
+const draw=vm.runInNewContext(parts.slice(parts.indexOf('function H(o,t,d='),parts.indexOf('const X=(o,t,d)'))+';H',{$:{w:64,h:100},O:()=>null,L:{},U:{}})
 const pixels=Array.from({length:100},()=>Array(64).fill('#11181c'))
 const canvasCtx={save(){},restore(){},resetTransform(){},clearRect(){},fillRect(x,y,w,h){
   for(let i=y;i<y+h;i++)pixels[i].fill(this.fillStyle.startsWith('#')?this.fillStyle:'#0d1216',x,x+w)
@@ -668,15 +787,15 @@ console.log('Passed both leg attachments, removal and full preview coverage')
 }
 console.log('Passed armor preview changes, Apply, and switching back to Hardshell')
 
-assert(combat.includes('oT as f,') && combat.includes('p9 as ce,') && combat.includes('absorb:ce'))
+assert(combat.includes('pi as f,') && combat.includes('pA as ce,') && combat.includes('absorb:ce'))
 assert.equal(core.er[6].hp,175)
 const vanilla=vm.runInContext(`
-const sc=class {},vEn=e=>e.side==="friendly"&&!e.civilian,
-fEn=${get(/fEn=(\{head:4,.*?\}),pEn=/)}
+const mc=class {},AFn=e=>e.side==="friendly"&&!e.civilian,
+_Fn=${get(/_Fn=(\{head:4,.*?\}),vFn=/)}
 Math.random=()=>.999
-${get(/(const Pso=\.6,Fso=.*?),Gso=/)};
-${get(/(const vKe=3.5;function Zso.*?const MEn=\{body:.6\})/)}
-;Zso`,ctx)
+${get(/(const nmo=\.6,smo=.*?),lmo=/)};
+${get(/(const uJe=3.5;function hmo.*?const EFn=\{body:.6\})/)}
+;hmo`,ctx)
 core.oK.absorb=vanilla
 const wearer={side:'friendly',armour:6,bleed:0,suppressed:0,hp:55,maxHp:110}
 const sim={squad:[wearer]}
@@ -811,7 +930,7 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
   assert.equal(manifest.id,'local.deeprefit')
   assert.equal(manifest.seedMode,'pool')
   assert.deepEqual(Object.keys(tables).sort(),['GUNS','WDEF','WINFO'])
-  const script=['main.js','forces.js','augmentation.js'].map(file=>fs.readFileSync(new URL('./local.deeprefit/'+file,import.meta.url),'utf8')).join('\n')
+  const script=['main.js','forces.js','augmentation.js','compatibility.js'].map(file=>fs.readFileSync(new URL('./local.deeprefit/'+file,import.meta.url),'utf8')).join('\n')
   assert.doesNotMatch(script,/Math\.random\s*\(|Date\.now\s*\(|performance\.now\s*\(/)
   Object.assign(catalog,tables.GUNS)
   Object.assign(cards,tables.WINFO)
@@ -827,7 +946,7 @@ console.log('Passed Atlas fit, speed, protection, shield spillover, cooldown, me
       else assert(kind==='api' && apiSource.includes(key) && script.includes('api.'+key+'('),cap)
     }
     for(const key of Object.keys(hooks).filter(k=>typeof hooks[k]==='function')){
-      assert(manifest.requires.caps.includes('hook:'+key),key)
+      assert(manifest.requires.caps.includes('hook:'+key) || ['minimap','sight','hud'].includes(key),key)
     }
     console.log('Passed API 2 requirements, game hooks and seed safety checks')
   }
@@ -982,7 +1101,7 @@ console.log('Passed all four weapon prices, models, magazines and Mk I through V
   const original=Math.random
   try{
     Math.random=()=>{throw Error('Mod drew from the shared random stream')}
-    for(const seed of [0,27560714,4294967295]) assert.equal(run(seed),run(seed))
+    for(const seed of [0,27638004,4294967295]) assert.equal(run(seed),run(seed))
   }finally{Math.random=original}
   console.log('Passed repeated initialization and squad simulation for three seeds with no shared random draws')
 }

@@ -5,16 +5,17 @@ import {specialForces} from './local.deeprefit/forces.js'
 
 // Exercise the installed game's guest encoder, host decoder and order
 // dispatcher. Only the transport is simulated. No Steam session or save.
-const asar = fs.readFileSync(process.argv[2])
+const asar = fs.readFileSync(process.argv[2] ||
+  'C:/Program Files (x86)/Steam/steamapps/common/Dropnauts/resources/app.asar')
 const header = JSON.parse(asar.toString('utf8',16,16+asar.readUInt32LE(12)))
-const entry = header.files.dist.files.assets.files['boot-edMHXMsK.js']
-assert(entry,'This test targets Dropnauts build 27560714')
+const entry = header.files.dist.files.assets.files['boot-CrqmEBoS.js']
+assert(entry,'This test targets Dropnauts build 27638004')
 const offset = 8 + asar.readUInt32LE(4) + Number(entry.offset)
 const boot = asar.toString('utf8',offset,offset+entry.size)
-const start = boot.indexOf('let tp=null;function oUe(')
-const end = boot.indexOf(',ZEs=.25,M6n=',start)
+const start = boot.indexOf('let xh=null;function wPe(')
+const end = boot.indexOf(',xWs=.25,c7n=',start)
 assert(start > 0 && end > start && end-start < 15000)
-const orders = boot.slice(start,end)+';({connect:oUe,...YEs})'
+const orders = boot.slice(start,end)+';({connect:wPe,...kWs})'
 const key = 'mod:local.deeprefit:forces'
 const soldier = id => ({id,side:'friendly',extracted:true,role:'recon'})
 const messages = []

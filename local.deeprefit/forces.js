@@ -26,7 +26,7 @@ const members = game => (game.squad || []).filter(u => u && !u.dead && !u.civili
 const training = c => Object.values(c.ship?.hub?.slots || {}).some(s =>
   s?.type === 'training' && s.state === 'built')
 
-export function specialForces(api, guns, suits, loadEditor, refit, changed) {
+export function specialForces(api, guns, suits, loadEditor, refit, changed, disabled=new Set()) {
   // The game calls this initializer for new campaigns AND old saves that
   // lack our field. Only the second group receives a campaignLoaded event.
   // Track that difference without adding temporary flags to the save.
@@ -178,6 +178,7 @@ export function specialForces(api, guns, suits, loadEditor, refit, changed) {
       const standard = state.mode === 'standard'
       const choices = modes.map(m => `<button class="ui-chip${state.mode===m?' is-on':''}" type="button" data-bm-mode="${m}" aria-pressed="${state.mode===m}">${m==='standard'?'Standard':'Enhanced'}</button>`).join('')
       return `<section data-bm-forces style="padding:10px;line-height:1.4">
+        ${disabled.size ? '<div role="status" style="color:#ffd48b;margin-bottom:8px"><strong>Unavailable on this build</strong><br>'+[...disabled].map(escape).join(' · ')+'</div>' : ''}
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong style="flex:1">Weapon damage</strong>${choices}</div>
         <p style="margin:6px 0">Campaign-wide · ${standard?'Reduced damage':'Original 0.7.7 damage'} · Supply costs unchanged</p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px">

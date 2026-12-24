@@ -1,7 +1,7 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "api": 2,
   "seedMode": "pool",
   "requires": {
@@ -13,7 +13,7 @@
       "api:registerCampaignField", "api:registerOrder",
       "hook:campaignLoaded", "hook:shipTabs", "hook:init",
       "hook:siteLoaded", "hook:liveRestore", "hook:aboard",
-      "hook:update", "hook:campaignUpdate", "hook:sight", "hook:hud", "hook:minimap"
+      "hook:update", "hook:campaignUpdate"
     ]
   },
   "description": "Build an Augmentation Bay for permanent gene traits, replaceable implants and repeatable +10 HP conditioning. Open Special Forces under Crew to choose Standard or Enhanced weapon damage, train soldiers and preview role-specific kits. New campaigns start on Standard. Earlier saves keep Enhanced. Adds a plasma rifle, railgun, minigun and heavy sniper rifle, Mk IV and V firearm refits and four suits. The RX-4 Specter costs 200 supply and offers 175 base HP, night vision and 55 m thermal spotting. The AX-7 Atlas costs 3,000 supply for 500 base HP, 40% faster movement, a rechargeable 300-point shield, full night vision and 100 m thermal spotting. Deploy an Atlas to link Atlas suits, powered radar and sentry drone masts, crewed friendly vehicles and drones. Each scans 150 m every two seconds. The squad can engage shared targets within range with a clear shot. Suits require the Armoury and Fabrication Workshop.",

@@ -38,5 +38,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.9.0](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.0) | [v0.9.0](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.0/local.deeprefit) | Added the Augmentation Bay, genetic traits, replaceable implants and repeatable conditioning for Special Forces. |
 | [Beyond Mk III 0.9.1](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.1) | [v0.9.1](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.1/local.deeprefit) | Fixed startup, loadout previews and Mk IV/V weapon pickups on build 27560714. |
 | [Beyond Mk III 0.9.2](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.2) | [v0.9.2](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.2/local.deeprefit) | Added automatic function detection and isolated optional failures on build 27638004. |
+| [Beyond Mk III 0.9.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.3) | [v0.9.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.3/local.deeprefit) | Fixed weapon glow rendering freezes and reduced duplicate thermal checks. |
 
-[SHA-256 checksums for all 30 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 31 ZIPs](SHA256SUMS.txt)

@@ -191,24 +191,36 @@ export function equipmentGlow(T, recipes=[]) {
     attached.set(parent,glow)
     parent.add(glow)
   }
-  function added(event) { attach(event.child) }
-  function removed({child}) {
+  function detach(child) {
     const glow=attached.get(child)
     if (!glow) return
     glow.removeFromParent()
     attached.delete(child)
   }
+  // Three reuses the event when a model is added or removed. Changing
+  // its lights inside that event leaves the renderer with a missing model.
+  // Wait for all listeners to finish, then check where the weapon ended up.
+  const pending=new Set()
+  function changed({child}) {
+    if (!child || (!attached.has(child) && !byName.has(child.name)) || pending.has(child)) return
+    pending.add(child)
+    queueMicrotask(()=>{
+      pending.delete(child)
+      if (scene && child.parent===scene) attach(child)
+      else detach(child)
+    })
+  }
   function watch(next) {
     if (scene===next || !byName.size || !T.a5 || !T.c) return
     if(scene) {
-      scene.removeEventListener('childadded',added)
-      scene.removeEventListener('childremoved',removed)
-      for(const child of scene.children) removed({child})
+      scene.removeEventListener('childadded',changed)
+      scene.removeEventListener('childremoved',changed)
+      for(const child of scene.children) detach(child)
     }
     scene=next?.isScene ? next : null
     if(!scene) return
-    scene.addEventListener('childadded',added)
-    scene.addEventListener('childremoved',removed)
+    scene.addEventListener('childadded',changed)
+    scene.addEventListener('childremoved',changed)
     for(const child of scene.children) attach(child)
   }
   return {watch,armor}

@@ -573,38 +573,38 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
       }
     }
 
-    // Scan at most five times per second of game time. Check each wearer
-    // separately because one may see around a corner that blocks another.
+    // Scan at most five times per second. The whole squad shares a sighting,
+    // so stop checking an enemy as soon as one wearer can see them.
     if (now-scan.last < .2) return
     scan.last = now
-    for (const u of game.squad || []) {
-      if (!active(u)) continue
-      const {x,z} = u.pos
-      const reach = u.armour === 7 ? atlas.thermal : 55
-      for (const t of game.enemies) {
-        if (!threat(t)) continue
-        const {x:tx,z:tz} = t.pos
-        // Specter reaches 55 m and Atlas reaches 100 m. Both need a
-        // clear line of sight before they can show a heat signature.
+    const wearers = game.squad?.filter(active)
+    if (!wearers?.length) return
+    for (const t of game.enemies) {
+      if (!threat(t)) continue
+      const {x:tx,z:tz} = t.pos
+      let spotted = false
+      for (const u of wearers) {
+        const {x,z} = u.pos
+        const reach = u.armour === 7 ? atlas.thermal : 55
+        // A blocked view or a shorter range only rules out this wearer.
         if ((x-tx)**2 + (z-tz)**2 > reach**2 || !game.nav?.los?.(x,z,tx,tz)) continue
-
-        // Spot the enemy for half a second. Keep a longer sighting if a
-        // drone or another source has already revealed the same target.
-        t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
-
-        // Give the heat glow its own half-second timer. Two wearers
-        // spotting the same enemy refresh one glow. A drone can't renew it.
-        if (!canGlow(t)) continue
-        let contact = contacts.get(t)
-        if (!contact) {
-          const glow = heat(t)
-          if (!glow) continue
-          contact = {glow, until:0}
-          contacts.set(t,contact)
-        }
-        contact.until = now + .5
-        contact.glow.userData.strength = 1
+        spotted = true
+        break
       }
+      if (!spotted) continue
+      // Keep longer reveals from other sources. Only thermal sight
+      // refreshes the glow, even if radar already marked the enemy.
+      t.revealedUntil = Math.max(t.revealedUntil || 0, now + .5)
+      if (!canGlow(t)) continue
+      let contact = contacts.get(t)
+      if (!contact) {
+        const glow = heat(t)
+        if (!glow) continue
+        contact = {glow, until:0}
+        contacts.set(t,contact)
+      }
+      contact.until = now + .5
+      contact.glow.userData.strength = 1
     }
   }
 

@@ -291,9 +291,17 @@ console.log('Passed 27638004 equipment bindings, duplicate install and missing c
   const plasma=add('plasmaRifle')
   const game={scene,squad:[]}
   hooks.siteLoaded(game)
+  // The game also listens to these events. A nested add or remove
+  // used to clear the shared event before the renderer could read it.
+  const changes=[]
+  for(const type of ['childadded','childremoved']){
+    scene.addEventListener(type,event=>changes.push(event.child))
+  }
   const rail=add('railgun')
+  assert(changes[0]===rail,'Renderer lost the added weapon batch')
   hooks.liveRestore(game)
   const tempest=add('minigun'), longwatch=add('heavySniper')
+  await Promise.resolve()
   for (const [mesh,tint] of [[plasma,0x2affe2],[rail,0x57baff],[tempest,0xf8a52b],[longwatch,0xf09954]]) {
     assert.equal(mesh.children.length,1)
     const light=mesh.children[0]
@@ -317,10 +325,18 @@ console.log('Passed 27638004 equipment bindings, duplicate install and missing c
   }
   for(const key of ['rifle','sidearm','sniper'])assert.equal(add(key).children.length,0)
   scene.remove(plasma)
+  assert(changes.at(-1)===plasma,'Renderer lost the removed weapon batch')
+  await Promise.resolve()
   assert.equal(plasma.children.length,0)
   scene.add(plasma)
+  scene.remove(plasma)
+  scene.add(plasma)
+  await Promise.resolve()
   assert.equal(plasma.children.length,1)
+  const late=add('railgun')
   hooks.aboard(game)
+  await Promise.resolve()
+  assert.equal(late.children.length,0)
   assert.equal(rail.children.length+plasma.children.length+tempest.children.length+longwatch.children.length,0)
   assert.equal(add('railgun').children.length,0)
   console.log('Passed all weapon light surfaces, shared poses, holstering, exclusions and cleanup')
@@ -551,6 +567,24 @@ assert.equal(jumper.nvg,false)
 assert.deepEqual(hooks.sight(team),[])
 assert.equal(targets[0].revealedUntil,10.5)
 console.log('Passed price, night sight, thermal range, obstructions, boarding and unequip')
+
+// A shared view should cost one sight check per enemy. If the first
+// wearer is behind a wall the rest must still get a chance.
+{
+  let calls=0, firstClear=0
+  const squad=Array.from({length:40},(_,x)=>({side:'friendly',id:x+1,armour:7,pos:{x,z:0}}))
+  const enemies=Array.from({length:100},(_,z)=>({side:'hostile',pos:{x:40,z:z%50},mesh:new T.J()}))
+  const mission={squad,enemies,time:0,nav:{los(x){calls++;return x>=firstClear}}}
+  for (const [time,clear,expected] of [[0,0,100],[.1,0,0],[.25,1,200],[.5,39,4000],[1.25,40,4000]]){
+    calls=0
+    firstClear=clear
+    mission.time=time
+    hooks.update(mission)
+    assert.equal(calls,expected)
+    for(const enemy of enemies)assert.equal(enemy.mesh.children.length,clear===40?0:1)
+  }
+  console.log('Passed 40 wearers and 100 targets, shared scans, alternate angles, scan interval and blocked views')
+}
 
 // Two wearers spotting the same enemy should still produce just one glow.
 {

@@ -16,7 +16,7 @@ const s=source('boot-')
 // from the installed game so changes to the actual math fail these tests.
 assert(entries['boot-CrqmEBoS.js'],'This test runner targets Dropnauts build 27638004')
 const bindings=['un as eX','vSe as eu','k5 as ev','WU as fd','ipa as f6','Fu as ex',
- 'ksn as KW','_sn as KZ','ss as pi','KUn as Md','ec as fy','TRr as KY',
+ 'ksn as KW','_sn as KZ','ss as pi','KUn as Md',
  'Ree as ia','hmo as pA','dJe as pO']
 const exportsByName=s.slice(s.lastIndexOf('export{')+7).split('}')[0].split(',')
 for(const binding of bindings) assert(exportsByName.includes(binding),'Missing game export '+binding)
@@ -66,8 +66,6 @@ const handlers={}
 const live={eq:core.eq,er:core.er,f2:core.f2,f9:core.f9,et:core.et,JF:core.IV,JG:.08,JH:.35,JC:core.IS,
   oT:core.oK,KV:core.K9,
   q4:vm.runInNewContext('('+get(/(function U5\(.*?\})function ero/)+')'),
-  fu:vm.runInNewContext('('+get(/(function ec\(.*?\})const e2o=/)+')'),
-  JE:vm.runInNewContext(get(/,TRr=(.*?),K3e=/),{Y4t:{bottom:0}}),
   a0M:namespace({COMBAT:core.oK,ORDER_HANDLERS:handlers,WEAPONS:core.eT}),
   a18:namespace({takeGear(){},dropGear(){},orderTakeGear(){}}),
   oM:namespace({MK:core.eq,ARMOUR_ZONES:core.f9,zonesOf:core.SHe})}
@@ -78,8 +76,6 @@ assert.equal(selected.orders,handlers)
 assert.equal(selected.K9,core.K9)
 assert.equal(selected.IS,core.IS)
 assert.equal(selected.IV,44)
-assert.equal(selected.fq,live.fu)
-assert.equal(selected.IU,live.JE)
 assert.equal(selected.f2,core.f2)
 const previous=Object.fromEntries(Object.entries(live).map(([key,value])=>['moved_'+key,value]))
 assert.deepEqual(equipment(previous,core.eT),selected)
@@ -233,7 +229,7 @@ console.log('Passed renamed exports, unrelated functions and ambiguity checks')
     weaponKey:'rifle',w:core.eT.rifle,body:{upper:new T.J()},pos:{x:0,z:0}})
   const room='local.deeprefit:augmentationBay',key='mod:local.deeprefit:forces'
   const ship={supply:500,hub:{slots:{a:{type:room,state:'built'}}}}
-  const scratch=isolated({oK:null,orders:null,K9:null,IU:null},{})
+  const scratch=isolated({oK:null,orders:null,K9:null},{})
   const person=subject(), target={side:'hostile',pos:{x:2,z:0},mesh:new T.J()}
   const game={campaign:{[key]:{mode:'standard',roster:[3]},ship},time:1,squad:[person],enemies:[target],nav:{los:()=>true}}
   const {system,warnings,tables}=scratch
@@ -428,6 +424,10 @@ const team={squad:[jumper]}
 hooks.siteLoaded(team)
 hooks.update(team)
 assert.deepEqual([...core.er].slice(4).map(x=>x.name),['Bastion','Citadel','RX-4 Specter','AX-7 Atlas'])
+assert.deepEqual([...core.er].slice(4).map(x=>[x.id,x.cost]),[
+  ['local.deeprefit:bastion',52],['local.deeprefit:citadel',80],
+  ['local.deeprefit:specter',200],['local.deeprefit:atlas',3000]
+])
 assert.deepEqual({...core.SHe(jumper)},{head:9,torso:10,arm:7,leg:8})
 assert.equal(upper.children.length,1)
 assert.equal(upper.children[0].name,'RX-4 Specter upper')
@@ -717,14 +717,26 @@ console.log('Passed full night sight, 100 m thermal, 150 m radar, shared pings, 
     fob:{powered:true,structures:[radar,tether],isOn:m=>m.online}}
   const see=()=>enemies.map(t=>t.revealedUntil>mission.time)
   const tick=dt=>{mission.time+=dt;hooks.update(mission,dt)}
+  mission.pr={w:1280,worldToScreen:()=>null}
+  const readLabel=()=>{
+    const lines=[]
+    let depth=0
+    hooks.hud({save(){depth++},restore(){depth--},fillRect(){},
+      measureText:()=>({width:300}),fillText(text){lines.push(text)}},mission)
+    assert.equal(depth,0)
+    return lines
+  }
   tick(0)
   assert.deepEqual(see(),[true,true,true,true,true,true,false,false])
+  assert.deepEqual(readLabel(),['AX-7 ATLAS · RADAR 150 m · 6 ONLINE'])
   assert.equal(suit.target,undefined)
   assert.equal(car.target,undefined)
   car.crew=[]
   radar.online=false
   tick(.6)
   assert.deepEqual(see(),[true,true,false,true,false,true,false,false])
+  mission.atmos={dark:1}
+  assert.deepEqual(readLabel(),['AX-7 ATLAS · RADAR 150 m · 4 ONLINE · NIGHT VISION 100%'])
   car.crewed=true
   drone.dead=true
   mission.fob.powered=false
@@ -742,6 +754,7 @@ console.log('Passed full night sight, 100 m thermal, 150 m radar, shared pings, 
   suit.extracted=true
   tick(.6)
   assert.deepEqual(see(),[false,false,true,false,false,false,false,false])
+  assert.deepEqual(readLabel(),[])
   assert.equal(enemies[2].revealedUntil,300)
 }
 console.log('Passed linked radar coverage, crew changes, power loss, sensor removal and independent sightings')

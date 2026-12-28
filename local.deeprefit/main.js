@@ -132,7 +132,7 @@ export default async function setup(api) {
 // Give the game's short names readable ones. For example, eq becomes
 // marks, the list of weapon upgrades, and er becomes suits, the armor list.
 export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: plates,
-  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, fq: label, IU: hudTop, orders}, T, loadEditor, recipes) {
+  eT: guns, IV: range, IS: visibility, oK: combat, K9: adjustSight, orders}, T, loadEditor, recipes) {
   let activeGame
   // Saved gear uses numbers. We expect Bastion in slot 4, Citadel in 5,
   // Specter in 6 and Atlas in 7. Stop if the lists no longer match what we
@@ -161,8 +161,36 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   if (!orders) unavailable('Mk IV/V ground pickups')
   let nightReady = range===44 && !!visibility && !!adjustSight
   if (!nightReady) unavailable('Extended night vision')
-  const drawLabel = optional('Radar label',label && hudTop && ((ctx,text,game)=>
-    label(ctx,text,(globalThis.innerWidth || game.pr.w)/2,hudTop(78)+16,'#8fe7ed',{size:10,weight:700})))
+  // Draw directly on the tactical HUD. Leave room for the game's siege
+  // warning. Recheck the bars every half second of game time and on resize.
+  let labelY = 112, lastLayout = -Infinity, lastWidth, lastHeight
+  const drawLabel = optional('Radar label',(ctx,text,game)=>{
+    const width = globalThis.innerWidth || game.pr.w
+    if (!(width > 36) || !ctx.fillText || !ctx.measureText) return
+    const height = globalThis.innerHeight || 720
+    if (game.time < lastLayout || game.time-lastLayout >= .5 || width !== lastWidth || height !== lastHeight) {
+      lastLayout = game.time
+      lastWidth = width
+      lastHeight = height
+      let bottom = 0
+      for (const id of ['flow','ui-lane']) {
+        const box = globalThis.document?.getElementById?.(id)?.getBoundingClientRect()
+        if (box?.height > 1) bottom = Math.max(bottom,box.bottom)
+      }
+      labelY = Math.round(Math.min(height*.6,Math.max(92,bottom+16)))+20
+    }
+    ctx.save()
+    try {
+      ctx.font = '700 11px "Barlow Semi Condensed", "Barlow", sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const span = Math.min(width-32,Math.ceil(ctx.measureText(text).width))
+      ctx.fillStyle = 'rgba(9,22,33,.86)'
+      ctx.fillRect(Math.round((width-span)/2)-6,labelY-9,span+12,18)
+      ctx.fillStyle = '#8fe7ed'
+      ctx.fillText(text,width/2,labelY,span)
+    } finally { ctx.restore() }
+  })
 
   T = drawingTools(T)
   const has = (...keys) => keys.every(key=>typeof T[key]==='function')
@@ -242,7 +270,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     // Each connected suit, mast, vehicle or drone counts once. Keep the
     // link status visible during daylight as well as at night.
     const link = radars.get(game)
-    if (link && label && hudTop) {
+    if (link) {
       const night = !disabled.has('Extended night vision') && game.atmos?.dark > 0 ? ' · NIGHT VISION 100%' : ''
       const text = atlasName.toUpperCase()+' · RADAR '+atlas.radar+' m · '+link.sources.length+' ONLINE'+night
       drawLabel(ctx,text,game)
@@ -793,11 +821,12 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
   marks.push({name:'Mk IV', cost:60, dmg:1.3, recoil:.60, ap:1, needs},
              {name:'Mk V', cost:90, dmg:1.4, recoil:.50, ap:1, needs})
 
-  // Each suit has a supply price and a starting health value in HP.
-  suits.push({name:'Bastion', cost:52, hp:100, needs},
-             {name:'Citadel', cost:80, hp:100, needs},
-             {name:specterName, cost:200, hp:175, needs},
-             {name:atlasName, cost:3000, hp:500, needs})
+  // The game uses these IDs to save the supply cost of each suit.
+  // Keep the order too. Existing soldiers wear armor by slot number (4 to 7).
+  suits.push({id:'local.deeprefit:bastion', name:'Bastion', cost:52, hp:100, needs},
+             {id:'local.deeprefit:citadel', name:'Citadel', cost:80, hp:100, needs},
+             {id:'local.deeprefit:specter', name:specterName, cost:200, hp:175, needs},
+             {id:'local.deeprefit:atlas', name:atlasName, cost:3000, hp:500, needs})
 
   // Each row gives protection for four body parts. Keep the rows in the
   // same order as the suits above. Higher ratings mean better protection.

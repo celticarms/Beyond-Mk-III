@@ -78,9 +78,7 @@ export function equipment(core,guns) {
   const penalty=find('.atmos','.hidden++','.lit++','.length?Math.max(')
   const list=penalty && Function.prototype.toString.call(penalty).match(/([\w$]+)\.length\?Math\.max\(/)?.[1]
   const K9=list && find(list+'.push(',list+'.indexOf(',list+'.splice(','()=>')
-  const fq=find('.measureText(','.textBaseline=','weight:','plate:','fam:')
-  const IU=find('.bottom?Math.round(','.bottom+','Math.max(','=14)')
-  return {eq,er,f9,f2,et,eT:guns,IV:radius && core[radius],IS,oK,K9,fq,IU,orders}
+  return {eq,er,f9,f2,et,eT:guns,IV:radius && core[radius],IS,oK,K9,orders}
 }
 
 // Three's export names can shift too. The constructor for each shape

@@ -72,6 +72,7 @@ export default async function setup(api) {
   }
   // Only try known files when the game supplied no name.
   const known = [
+    ['boot-BXxf1g9f.js', 'loadout-view-DLU5BhWL.js'], // 27749666
     ['boot-CV1g4MUk.js', 'loadout-view-9Fprne25.js'], // 27744807
     ['boot-CrqmEBoS.js', 'loadout-view-MbyrYM6e.js'], // 27638004
     ['boot-edMHXMsK.js', 'loadout-view-B4-iiLUR.js'], // 27560714
@@ -97,7 +98,7 @@ export default async function setup(api) {
   let models
   // If startup discarded the preload list, use the renderer paired with
   // the installed build. Older builds used a different Three module.
-  const legacy = editorFile && editorFile !== known[0][1]
+  const legacy = editorFile && known.slice(2).some(([,editor])=>editor===editorFile)
   try { models = await import(three || asset(legacy ? 'three-DNGhLaq4.js' : 'three-BqrrMk75.js')) }
   catch { /* All gear still works without the 3D renderer. */ }
   // Load the game's own equipment editor only when the player needs it.

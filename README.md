@@ -1,12 +1,12 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.9.5](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.5/Beyond-Mk-III-0.9.5.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.9.6](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.6/Beyond-Mk-III-0.9.6.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
 
-## 0.9.5
+## 0.9.6
 
-- Updated the loadout screen and 3D model loading for Dropnauts build 27744807 when the startup cache is empty.
+- Fixed loading the equipment and loadout modules on Dropnauts build 27749666 when the startup cache is empty.
 
 ![Four armor sets and four primary weapons](docs/equipment.png)
 
@@ -50,7 +50,7 @@ Recovery uses campaign time. You can save and reload during treatment. An operat
 
 ## Compatibility
 
-Tested on Dropnauts build **27744807**. After updating, select **Allow code** in Mods and press **Reload mods** before loading a campaign. A local copy takes priority over the Workshop version.
+Tested on Dropnauts build **27749666**. After updating, select **Allow code** in Mods and press **Reload mods** before loading a campaign. A local copy takes priority over the Workshop version.
 
 Augmentation effects, recovery, surplus RP, equipment lighting, armor, sensors, unit portraits, loadout previews and Mk IV/V refits still use internal game functions. If a game update breaks the script, check Mods before saving over an existing campaign. With code disabled, the four weapons load with Enhanced damage. Special Forces, augmentations, armor and extra refits require code.
 
@@ -110,7 +110,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.9.5.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.9.6.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, select **Allow code** and press **Reload mods**. Enable only one copy if you also subscribe on Steam.
 

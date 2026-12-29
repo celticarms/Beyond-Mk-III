@@ -203,7 +203,7 @@ export function install(api, {eq: marks, er: suits, f9: zones, f2: combine, et: 
     armor:optional('Suit lights',glow && glow.armor),
     watch:optional('Weapon lights',glow && has('a5','c','B') && glow.watch)
   }
-  const dress = optional('Battlefield armor models',has('J','C','K','w','e','F','v') && battlefieldArmor(T,lights))
+  const dress = optional('Battlefield armor models',has('J','C','K','w','e','F','v') && battlefieldArmor(T,lights,api.mods?.has?.('fonti.fluidsoldiers')))
   let paintPortraits
   const portraits = optional('Unit portraits',game=>{
     paintPortraits ??= unitPortraits()
@@ -951,7 +951,36 @@ function heatSignatures(T) {
 // 9. The four suits on the battlefield
 // Build each suit the first time someone wears it. Each Dropnaut gets
 // separate moving pieces, but the squad shares the shapes and materials.
-function battlefieldArmor(T,lights) {
+// Somehow Better Animations stores its knee bend in the length of the
+// leg's X axis. Compare it with Z so scaling the whole soldier cancels
+// out. This is an unofficial convention. Ignore unfamiliar values.
+function followKnee(piece) {
+  const [thigh,knee,shin,boot] = piece.children
+  const compose = piece.updateMatrix
+  piece.updateMatrix = function() {
+    const m = this.parent?.matrixWorld.elements
+    const ratio = m && Math.hypot(m[0],m[1],m[2])/Math.hypot(m[8],m[9],m[10])
+    const encoded = ratio >= 1.2499 && ratio <= 1.386
+    const half = encoded ? Math.max(0,Math.min(1.35,(ratio-1.25)*10)) : 0
+    this.scale.x = encoded ? 1/ratio : 1
+
+    // Keep the metal rigid. The knee is .41 below the hip, and the
+    // ankle is another .31 down. Swing each plate around its own joint.
+    const forward = Math.sin(half), down = Math.cos(half)
+    thigh.rotation.x = -half
+    knee.position.set(0,.41*(1-down),.46*forward)
+    shin.rotation.x = half
+    shin.position.z = .82*forward
+    if (boot) {
+      const tilt = .45*half
+      boot.rotation.x = tilt
+      boot.position.set(0,.72*(Math.cos(tilt)-down),.1*forward+.72*Math.sin(tilt))
+    }
+    compose.call(this)
+  }
+}
+
+function battlefieldArmor(T,lights,fluid) {
   const worn = new WeakMap()
   const models = new Map()
 
@@ -973,14 +1002,17 @@ function battlefieldArmor(T,lights) {
     // Match the upper body's lean and attach each leg guard to the
     // corresponding leg so it follows the Dropnaut's stride.
     if (!upper || !T) return
-    if (!models.has(id)) models.set(id,buildFieldArmor(T,id,lights))
-    const model = models.get(id)
+    const articulated = !!(fluid && globalThis.__fluidSoldiers && u.body.merged && !u.body.robe)
+    const key = articulated ? -id : id
+    if (!models.has(key)) models.set(key,buildFieldArmor(T,id,lights,articulated))
+    const model = models.get(key)
     const suit = model.upper.clone()
     suit.rotation.x = u.body.hunch || 0
     upper.add(suit)
     function greave(parent) {
       if (!parent) return
       const piece = model.leg.clone()
+      if (articulated) followKnee(piece)
       parent.add(piece)
       return piece
     }
@@ -1031,7 +1063,22 @@ function coverArms(T,u,suit,model) {
 
 // All four suits use the colors from their portraits.
 // The measurements below are in meters. The front of the suit faces +z.
-function buildFieldArmor(T,id,lights) {
+function buildFieldArmor(T,id,lights,articulated=false) {
+  // Without the optional animation mod, batch the whole leg as before.
+  // With it, split the backing behind the kneecap so it can bend too.
+  const segments = []
+  let calf
+  function lining(color,x,y,z,w,h,d,cut) {
+    if (!articulated) return panel(color,x,y,z,w,h,d,cut)
+    const top = y+h/2, bottom = id >= 6 ? -.72 : y-h/2
+    panel(color,x,(top-.43)/2,z,w,top+.43,d,cut)
+    calf = [color,x,(bottom-.39)/2,z,w,-.39-bottom,d,cut]
+  }
+  function joint(part) {
+    if (!articulated) return
+    segments.push(finish(part))
+    if (part === 'knee') panel(...calf)
+  }
   const heavy = id === 5
   const name = id === 7 ? atlasName : id === 6 ? specterName : heavy ? 'Citadel' : 'Bastion'
   const {plate,rim,light,dark} = fieldColors(id)
@@ -1065,6 +1112,13 @@ function buildFieldArmor(T,id,lights) {
     solid = []
     lit = []
     lamps = []
+    if (articulated && part === 'leg') {
+      const leg = new T.J()
+      leg.name = group.name
+      group.name = name+(segments.length === 2 ? ' shin' : ' boot')
+      leg.add(...segments,group)
+      return leg
+    }
     return group
   }
 
@@ -1176,8 +1230,8 @@ function buildFieldArmor(T,id,lights) {
     panel(plate,side*(helmetWidth/2-.046),.621,.129,.086,.068,.1,.019,.006,side*.53)
     if (specter) panel(plate,side*.144,.766,.121,.078,.049,.148,.027,.009,side*.23)
   }
-  if (atlas) return buildAtlas(panel,finish)
-  if (specter) return buildSpecter(panel,finish)
+  if (atlas) return buildAtlas(panel,finish,lining,joint)
+  if (specter) return buildSpecter(panel,finish,lining,joint)
 
   // The gray chest insert sits between the two shoulder straps. Keep it
   // close to the body so the Dropnaut can still hold a rifle in front.
@@ -1248,16 +1302,18 @@ function buildFieldArmor(T,id,lights) {
   // Leg measurements start at the hip. Leave the original boots exposed
   // and put the light inside a raised frame on each knee.
   const width=heavy ? .185 : .169
-  panel(dark,0,-.403,-.006,width-.005,.713,.204,.02)
+  lining(dark,0,-.403,-.006,width-.005,.713,.204,.02)
   panel(plate,0,-.211,.003,width,.292,.218,.024)
   panel(inset,0,-.218,.111,width-.037,.17,.024,.009,.003)
   panel(plate,0,-.209,.119,width-.056,.144,.023,.01,.004)
   panel(rim,0,-.164,.132,width-.091,.014,.008)
   panel(rim,0,-.097,.005,width+.004,.031,.225,.021)
+  joint('thigh')
   panel(dark,0,-.397,.014,width+.011,.16,.266,.028)
   panel(rim,0,-.397,.127,width,.124,.066,.018)
   panel(plate,0,-.397,.159,width-.04,.081,.02,.007)
   panel(light,0,-.387,.172,.092,.019,.009)
+  joint('knee')
   panel(plate,0,-.588,-.005,width-.009,.24,.212,.022)
   panel(rim,0,-.58,.106,width-.049,.188,.055,.021,.008)
   panel(plate,0,-.593,.129,width-.082,.165,.034,.012,.004)
@@ -1266,7 +1322,7 @@ function buildFieldArmor(T,id,lights) {
 
 // Specter trades the large pack for a low sensor housing and a slim
 // collar. The orange band belongs only on the wearer's left shoulder.
-function buildSpecter(panel,finish) {
+function buildSpecter(panel,finish,lining,joint) {
   const {dark,plate,rim,light}=fieldColors(6)
   const stripe='#e69338'
   panel(dark,0,.318,.003,.46,.374,.337,.048,.008)
@@ -1297,22 +1353,25 @@ function buildSpecter(panel,finish) {
 
   // Start at the hip and work down. The knee and shin are separate
   // layers so the indicator stays on the front when the leg swings.
-  panel(dark,0,-.393,0,.183,.766,.195,.031)
+  lining(dark,0,-.393,0,.183,.766,.195,.031)
   panel(plate,0,-.186,0,.193,.302,.229,.035,.009)
   panel(rim,0,-.177,.113,.147,.214,.052,.019,.009)
   panel(plate,0,-.187,.133,.122,.19,.034,.014,.006)
+  joint('thigh')
   panel(rim,0,-.397,.046,.196,.146,.211,.036,.007)
   panel(plate,0,-.397,.144,.151,.111,.066,.021,.008)
   panel('#ff9e36',0,-.378,.178,.082,.016,.01)
+  joint('knee')
   panel(plate,0,-.596,0,.184,.248,.221,.031)
   panel(rim,0,-.577,.103,.141,.191,.066,.022,.012)
+  joint('shin')
   panel(dark,0,-.758,.043,.196,.128,.282,.034)
   panel(plate,0,-.748,.139,.194,.093,.126,.029,.013)
   return {upper,leg:finish('leg')}
 }
 
 // Atlas has a split breastplate and two exposed power cells.
-function buildAtlas(panel,finish) {
+function buildAtlas(panel,finish,lining,joint) {
   const {plate,rim,dark,light}=fieldColors(7)
   const green='#334a3e', bone='#d1d3b3'
   // Layer smaller plates around the waist to leave room for the hips.
@@ -1388,16 +1447,19 @@ function buildAtlas(panel,finish) {
   const gauntlet=finish('gauntlet')
 
   // One articulated leg gets copied onto the other hip by the dresser.
-  panel(dark,0,-.419,0,.19,.752,.221,.033)
+  lining(dark,0,-.419,0,.19,.752,.221,.033)
   panel(plate,0,-.211,0,.203,.266,.251,.032,.009)
   panel(green,0,-.216,.119,.134,.202,.046,.015)
   panel(rim,0,-.168,.142,.093,.02,.01)
+  joint('thigh')
   panel(dark,0,-.39,.04,.21,.165,.257,.037)
   panel(plate,0,-.39,.157,.189,.131,.078,.021,.011)
   panel(light,0,-.374,.196,.083,.014,.008)
+  joint('knee')
   panel(green,0,-.591,0,.197,.248,.238,.03)
   panel(plate,0,-.586,.096,.166,.222,.1,.02,.013)
   panel(rim,0,-.57,.146,.044,.165,.018,.005)
+  joint('shin')
   panel(dark,0,-.76,.034,.203,.13,.324,.025)
   panel(plate,0,-.749,.15,.199,.083,.128,.022,.009)
   return {upper,leg:finish('leg'),arm,gauntlet}

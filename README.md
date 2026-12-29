@@ -1,12 +1,12 @@
 # Beyond Mk III
 
-Dropnauts mod · [Download 0.9.6](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.6/Beyond-Mk-III-0.9.6.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
+Dropnauts mod · [Download 0.9.7](https://github.com/celticarms/Beyond-Mk-III/releases/download/v0.9.7/Beyond-Mk-III-0.9.7.zip) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857945374) · [Version history](HISTORY.md)
 
 Open **Ship → Crew → Special Forces** to manage operators and switch damage settings.
 
-## 0.9.6
+## 0.9.7
 
-- Fixed loading the equipment and loadout modules on Dropnauts build 27749666 when the startup cache is empty.
+- Added optional support for Somehow Better Animations. Bastion, Citadel, RX-4 Specter and AX-7 Atlas leg plates now follow the knees as soldiers move. With the animation mod disabled, all four suits keep their original movement.
 
 ![Four armor sets and four primary weapons](docs/equipment.png)
 
@@ -110,7 +110,7 @@ Build the **Armoury** and **Fabrication Workshop** for armor and refits. Select 
 
 ## Manual install on Windows
 
-1. Close Dropnauts and extract **Beyond-Mk-III-0.9.6.zip**.
+1. Close Dropnauts and extract **Beyond-Mk-III-0.9.7.zip**.
 2. Copy the entire `local.deeprefit` folder to `%APPDATA%\Dropnauts\mods`. Include `data`, `props` and `registry.json`.
 3. Enable **Beyond Mk III** in Mods, select **Allow code** and press **Reload mods**. Enable only one copy if you also subscribe on Steam.
 

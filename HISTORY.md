@@ -42,5 +42,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.9.4](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.4) | [v0.9.4](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.4/local.deeprefit) | Fixed beta saves and restored the Atlas radar label. |
 | [Beyond Mk III 0.9.5](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.5) | [v0.9.5](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.5/local.deeprefit) | Updated loadout and 3D module fallbacks for build 27744807. |
 | [Beyond Mk III 0.9.6](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.6) | [v0.9.6](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.6/local.deeprefit) | Fixed equipment and loadout fallbacks for build 27749666. |
+| [Beyond Mk III 0.9.7](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.7) | [v0.9.7](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.7/local.deeprefit) | Added optional knee articulation for all four suits with Somehow Better Animations. |
 
-[SHA-256 checksums for all 34 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 35 ZIPs](SHA256SUMS.txt)

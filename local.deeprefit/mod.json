@@ -1,7 +1,8 @@
 {
   "id": "local.deeprefit",
   "name": "Beyond Mk III",
-  "version": "0.9.6",
+  "version": "0.9.7",
+  "optionalDeps": ["fonti.fluidsoldiers"],
   "api": 2,
   "seedMode": "pool",
   "requires": {

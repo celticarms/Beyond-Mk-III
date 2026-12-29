@@ -102,7 +102,7 @@ console.log('Passed renamed exports, unrelated functions and ambiguity checks')
   assert(view.includes('openLoadout:') && view.includes('loadoutOpen:') && view.includes('act:'))
   assert.match(view,/export\{\w+ as a,/)
   const editor={openLoadout(){},loadoutOpen(){},act(){}}
-  const bootUrl=url('boot-CrqmEBoS.js'), threeURL=url('three-DNGhLaq4.js')
+  const currentUrl=url('boot-CV1g4MUk.js'), bootUrl=url('boot-CrqmEBoS.js'), threeURL=url('three-DNGhLaq4.js')
   const editorURL=url(editorFile)
   const modules=new Map([[bootUrl,live],[threeURL,T],[editorURL,{a:editor}]])
   // First open via lazy-parts, previously loaded editor, and empty preload cache.
@@ -114,7 +114,7 @@ console.log('Passed renamed exports, unrelated functions and ambiguity checks')
         getElementById:id=>id==='lazy-parts'?{textContent:parts}:null},
       performance:{getEntriesByType:()=>cached.map(name=>({name}))},
       URL,equipment,
-      loadModule:async path=>{loaded.push(path);assert(modules.has(path),path);return modules.get(path)},
+      loadModule:async path=>{loaded.push(path);if(path===currentUrl)throw Error('Older installation');assert(modules.has(path),path);return modules.get(path)},
       install(api,bindings,three,loadEditor){
         assert.equal(bindings.oK,core.oK)
         assert.equal(three,T)
@@ -123,9 +123,9 @@ console.log('Passed renamed exports, unrelated functions and ambiguity checks')
     }
     const start=vm.runInNewContext('('+setup.toString().replaceAll('import(','loadModule(')+')',environment)
     await start({getTable:name=>name==='WEAPONS'?core.eT:null})
-    assert.deepEqual(loaded,[bootUrl,threeURL])
+    assert.deepEqual(loaded,[...(cached.length?[]:[currentUrl]),bootUrl,threeURL])
     assert.equal(await openEditor(),editor)
-    assert.deepEqual(loaded,[bootUrl,threeURL,editorURL])
+    assert.deepEqual(loaded,[...(cached.length?[]:[currentUrl]),bootUrl,threeURL,editorURL])
   }
   console.log('Passed startup and editor module selection for first open, cached assets and empty cache')
 
@@ -169,8 +169,8 @@ console.log('Passed renamed exports, unrelated functions and ambiguity checks')
     [[bootUrl+'?rev=1'],[bootUrl+'?rev=1',threeURL,editorURL]],
     [[lastBoot],[lastBoot,threeURL,lastEditor]],
     [[olderBoot],[olderBoot,threeURL,olderEditor]],
-    [[],[bootUrl,lastBoot,olderBoot,threeURL,olderEditor]],
-    [[],[bootUrl,lastBoot,olderBoot,firstBoot,threeURL,firstEditor]]
+    [[],[currentUrl,bootUrl,lastBoot,olderBoot,threeURL,olderEditor]],
+    [[],[currentUrl,bootUrl,lastBoot,olderBoot,firstBoot,threeURL,firstEditor]]
   ]){
     const layout=expected.at(-1)===editorURL?live:previous
     const available=new Map([[expected.at(-3),layout],[threeURL,T],[expected.at(-1),{a:editor}]])

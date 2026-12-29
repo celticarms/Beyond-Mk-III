@@ -39,9 +39,8 @@ const atlas = {capacity:300, delay:5, rate:60, speed:1.4,
 // The four guns are regular data patches. They load even if the player
 // declines the script. Read the game's finished table without editing it.
 //
-// Dropnauts has no public patch tables for extra marks, armor or hit zones.
-// These parts, the soldier models and the loadout screen use private game
-// code. Check them before changing gear so an update can't mix up save slots.
+// The ARMOUR table can add suits, but existing saves rely on the exact
+// positions of our suits and weapon marks. Check both before adding rows.
 export default async function setup(api) {
   const guns = api.getTable('WEAPONS')
   if (!guns?.rifle) throw Error('Beyond Mk III needs the Dropnauts WEAPONS table')
@@ -73,6 +72,7 @@ export default async function setup(api) {
   }
   // Only try known files when the game supplied no name.
   const known = [
+    ['boot-CV1g4MUk.js', 'loadout-view-9Fprne25.js'], // 27744807
     ['boot-CrqmEBoS.js', 'loadout-view-MbyrYM6e.js'], // 27638004
     ['boot-edMHXMsK.js', 'loadout-view-B4-iiLUR.js'], // 27560714
     ['boot-Bz8EROwG.js', 'loadout-view-UCFFAuNX.js'], // 27554675
@@ -95,7 +95,10 @@ export default async function setup(api) {
     if (!core) throw Error('Beyond Mk III could not load the game equipment module. Check the game build.')
   }
   let models
-  try { models = await import(three || asset('three-DNGhLaq4.js')) }
+  // If startup discarded the preload list, use the renderer paired with
+  // the installed build. Older builds used a different Three module.
+  const legacy = editorFile && editorFile !== known[0][1]
+  try { models = await import(three || asset(legacy ? 'three-DNGhLaq4.js' : 'three-BqrrMk75.js')) }
   catch { /* All gear still works without the 3D renderer. */ }
   // Load the game's own equipment editor only when the player needs it.
   // The first kit can be opened before the editor has been downloaded.
@@ -108,7 +111,7 @@ export default async function setup(api) {
       const parts = JSON.parse(document.getElementById('lazy-parts')?.textContent || '[]')
       listed = parts.find(p => typeof p === 'string' && /^assets\/loadout-view-[\w-]+\.js$/.test(p))
     } catch { /* Older game versions can use the matching filename below. */ }
-    const fallback = editorFile || 'loadout-view-CXT6gULd.js'
+    const fallback = editorFile || known[0][1]
     const path = loaded || asset(listed ? listed.slice('assets/'.length) : fallback)
     const editors = [...new Set(Object.values(await import(path)).filter(v=>
       typeof v?.openLoadout==='function' && typeof v.loadoutOpen==='function' && typeof v.act==='function'))]

@@ -40,5 +40,6 @@ The 0.5.0 comments ZIP was rebuilt from the saved source text and original artwo
 | [Beyond Mk III 0.9.2](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.2) | [v0.9.2](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.2/local.deeprefit) | Added automatic function detection and isolated optional failures on build 27638004. |
 | [Beyond Mk III 0.9.3](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.3) | [v0.9.3](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.3/local.deeprefit) | Fixed weapon glow rendering freezes and reduced duplicate thermal checks. |
 | [Beyond Mk III 0.9.4](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.4) | [v0.9.4](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.4/local.deeprefit) | Fixed beta saves and restored the Atlas radar label. |
+| [Beyond Mk III 0.9.5](https://github.com/celticarms/Beyond-Mk-III/releases/tag/v0.9.5) | [v0.9.5](https://github.com/celticarms/Beyond-Mk-III/tree/v0.9.5/local.deeprefit) | Updated loadout and 3D module fallbacks for build 27744807. |
 
-[SHA-256 checksums for all 32 ZIPs](SHA256SUMS.txt)
+[SHA-256 checksums for all 33 ZIPs](SHA256SUMS.txt)
